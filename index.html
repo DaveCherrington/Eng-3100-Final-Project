@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12334a">
+  <title>Transportation Design Calculator</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172b3a;
+      --muted: #526777;
+      --blue: #145a78;
+      --blue-dark: #0e4059;
+      --line: #cbd7df;
+      --surface: #fff;
+      --page: #f2f6f8;
+      --good: #17613c;
+      --warn: #815300;
+      --bad: #9c2c24;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; }
+    header { background: var(--blue-dark); color: white; padding: 2rem 1rem 1.6rem; }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    header h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -.025em; }
+    header p { margin: .45rem 0 0; color: #e0edf3; max-width: 650px; }
+    main { padding: 1.5rem 1rem 2rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
+    .tab { appearance: none; border: 2px solid var(--blue); border-radius: 8px; background: white; color: var(--blue-dark); padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--blue); color: white; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #e6a700; outline-offset: 2px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1rem, 4vw, 1.6rem); box-shadow: 0 3px 12px #16364a0b; }
+    .card h2 { margin: 0 0 .25rem; font-size: 1.45rem; }
+    .intro { color: var(--muted); margin: 0 0 1.25rem; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    label { display: block; font-weight: 650; margin-bottom: .35rem; }
+    .hint { display: block; color: var(--muted); font-size: .88rem; font-weight: 400; margin-top: .15rem; }
+    input { width: 100%; min-height: 46px; border: 1px solid #8396a3; border-radius: 7px; padding: .55rem .65rem; color: var(--ink); background: white; font: inherit; }
+    .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+    .primary, .secondary { min-height: 44px; border-radius: 7px; padding: .55rem 1rem; font: inherit; font-weight: 700; cursor: pointer; }
+    .primary { border: 2px solid var(--blue); background: var(--blue); color: white; }
+    .primary:hover { background: var(--blue-dark); }
+    .secondary { border: 1px solid #8396a3; background: white; color: var(--ink); }
+    .result { margin-top: 1.25rem; padding: 1rem; border-radius: 8px; background: #edf5f8; border-left: 5px solid var(--blue); }
+    .result h3 { margin: 0 0 .45rem; font-size: 1.12rem; }
+    .result p { margin: .35rem 0; }
+    .result.good { background: #eef8f1; border-color: var(--good); }
+    .result.warn { background: #fff7e7; border-color: var(--warn); }
+    .result.bad { background: #fff0ef; border-color: var(--bad); }
+    .formula { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border: 1px solid #e4c875; border-radius: 8px; background: #fff9e8; color: #574414; font-size: .92rem; }
+    footer { color: var(--muted); font-size: .85rem; text-align: center; padding: 0 1rem 1.5rem; }
+    [hidden] { display: none !important; }
+    @media (max-width: 600px) { .grid { grid-template-columns: 1fr; gap: .8rem; } .tab { flex: 1 1 100%; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Transportation Design Calculator</h1>
+      <p>Choose a design check, enter the values, and get a result with the formula shown.</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <nav class="tabs" aria-label="Calculator modules" role="tablist">
+      <button class="tab" id="curve-tab" type="button" role="tab" aria-controls="curve-panel" aria-selected="true">1. Horizontal curve</button>
+      <button class="tab" id="ssd-tab" type="button" role="tab" aria-controls="ssd-panel" aria-selected="false">2. Stopping sight distance</button>
+    </nav>
+
+    <section class="card" id="curve-panel" role="tabpanel" aria-labelledby="curve-tab">
+      <h2>Horizontal curve check</h2>
+      <p class="intro">Estimate the minimum curve radius or check how much side friction a proposed curve needs. All values use U.S. customary units.</p>
+      <form id="curve-form" novalidate>
+        <div class="grid">
+          <div>
+            <label for="curve-speed">Design speed <span class="hint">miles per hour (mph)</span></label>
+            <input id="curve-speed" type="number" min="1" step="any" value="45" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="curve-radius">Curve radius <span class="hint">feet (ft)</span></label>
+            <input id="curve-radius" type="number" min="1" step="any" value="600" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="curve-e">Superelevation, e <span class="hint">percent; for example, enter 6 for 6%</span></label>
+            <input id="curve-e" type="number" min="0" max="12" step="any" value="6" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="curve-f">Allowable side-friction factor, f <span class="hint">dimensionless; use the value assigned by your course</span></label>
+            <input id="curve-f" type="number" min="0" max="1" step="any" value="0.14" required inputmode="decimal">
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit">Calculate curve check</button>
+          <button class="secondary" type="reset">Reset values</button>
+        </div>
+        <div id="curve-result" class="result" role="status" aria-live="polite" hidden></div>
+      </form>
+    </section>
+
+    <section class="card" id="ssd-panel" role="tabpanel" aria-labelledby="ssd-tab" hidden>
+      <h2>Stopping sight distance (SSD)</h2>
+      <p class="intro">Estimate the distance needed to perceive a hazard and stop. Enter downgrade as a negative grade and upgrade as a positive grade.</p>
+      <form id="ssd-form" novalidate>
+        <div class="grid">
+          <div>
+            <label for="ssd-speed">Design speed <span class="hint">miles per hour (mph)</span></label>
+            <input id="ssd-speed" type="number" min="1" step="any" value="45" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="ssd-reaction">Perception-reaction time <span class="hint">seconds (s)</span></label>
+            <input id="ssd-reaction" type="number" min="0" step="any" value="2.5" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="ssd-friction">Braking friction factor, f <span class="hint">dimensionless; use the value assigned by your course</span></label>
+            <input id="ssd-friction" type="number" min="0.01" max="1" step="any" value="0.35" required inputmode="decimal">
+          </div>
+          <div>
+            <label for="ssd-grade">Grade, G <span class="hint">percent; downgrade is negative (for example, −3 for −3%)</span></label>
+            <input id="ssd-grade" type="number" min="-20" max="20" step="any" value="0" required inputmode="decimal">
+          </div>
+        </div>
+        <div class="actions">
+          <button class="primary" type="submit">Calculate stopping distance</button>
+          <button class="secondary" type="reset">Reset values</button>
+        </div>
+        <div id="ssd-result" class="result" role="status" aria-live="polite" hidden></div>
+      </form>
+    </section>
+
+    <aside class="notice"><strong>For learning and preliminary checks only.</strong> Results depend on the assumptions and factors entered. Confirm equations, design criteria, units, and rounding with your course materials and the applicable agency standard before using a result in design.</aside>
+  </main>
+  <footer>Transportation Design Calculator · Runs in your browser; no data is sent anywhere.</footer>
+  <script>
+    (() => {
+      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+          tabs.forEach((item, i) => {
+            const selected = i === index;
+            item.setAttribute('aria-selected', String(selected));
+            panels[i].hidden = !selected;
+          });
+          tab.focus();
+        });
+        tab.addEventListener('keydown', event => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            const offset = event.key === 'ArrowRight' ? 1 : -1;
+            tabs[(index + offset + tabs.length) % tabs.length].click();
+          }
+        });
+      });
+
+      const read = id => Number(document.getElementById(id).value);
+      const valid = (...values) => values.every(value => Number.isFinite(value));
+      const showError = (element, message) => {
+        element.className = 'result bad';
+        element.innerHTML = `<h3>Check your inputs</h3><p>${message}</p>`;
+        element.hidden = false;
+      };
+      const showResult = (element, tone, html) => {
+        element.className = `result ${tone}`;
+        element.innerHTML = html;
+        element.hidden = false;
+      };
+      const fmt = (value, digits = 1) => new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value);
+
+      const curveForm = document.getElementById('curve-form');
+      const curveResult = document.getElementById('curve-result');
+      curveForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!curveForm.reportValidity()) return;
+        const speed = read('curve-speed');
+        const radius = read('curve-radius');
+        const ePercent = read('curve-e');
+        const fAllow = read('curve-f');
+        if (!valid(speed, radius, ePercent, fAllow) || speed <= 0 || radius <= 0 || ePercent < 0 || fAllow < 0) {
+          showError(curveResult, 'Enter positive speed and radius, and non-negative superelevation and friction.'); return;
+        }
+        const e = ePercent / 100;
+        const demand = speed ** 2 / (15 * radius);
+        const fRequired = demand - e;
+        const radiusMin = speed ** 2 / (15 * (e + fAllow));
+        const within = fRequired >= 0 && fRequired <= fAllow;
+        let note = fRequired < 0
+          ? 'The entered superelevation alone exceeds the calculated demand; verify your inputs and course method.'
+          : within
+            ? 'The required side-friction factor is within the allowable value you entered.'
+            : 'The required side-friction factor exceeds the allowable value you entered.';
+        showResult(curveResult, within ? 'good' : 'warn',
+          `<h3>Curve check result</h3>
+           <p><strong>Required side-friction factor:</strong> ${fmt(fRequired, 3)}</p>
+           <p><strong>Minimum radius using your e and allowable f:</strong> ${fmt(radiusMin)} ft</p>
+           <p><strong>Entered radius:</strong> ${fmt(radius)} ft · <strong>Check:</strong> ${within ? 'within entered allowable friction' : 'review design / inputs'}</p>
+           <p>${note}</p>
+           <p class="formula">e + f = V² / (15R) &nbsp;·&nbsp; R<sub>min</sub> = V² / [15(e + f<sub>allow</sub>)]</p>
+           <p>Here e = ${fmt(e, 3)} (decimal), V = ${fmt(speed)} mph, R = ${fmt(radius)} ft, and f<sub>allow</sub> = ${fmt(fAllow, 3)}.</p>`);
+      });
+      curveForm.addEventListener('reset', () => { curveResult.hidden = true; });
+
+      const ssdForm = document.getElementById('ssd-form');
+      const ssdResult = document.getElementById('ssd-result');
+      ssdForm.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!ssdForm.reportValidity()) return;
+        const speed = read('ssd-speed');
+        const reaction = read('ssd-reaction');
+        const friction = read('ssd-friction');
+        const gradePercent = read('ssd-grade');
+        if (!valid(speed, reaction, friction, gradePercent) || speed <= 0 || reaction < 0 || friction <= 0) {
+          showError(ssdResult, 'Enter a positive speed and friction factor, a non-negative reaction time, and a valid grade.'); return;
+        }
+        const grade = gradePercent / 100;
+        const denominator = friction + grade;
+        if (denominator <= 0) {
+          showError(ssdResult, 'The entered downgrade and friction produce a zero or negative braking denominator. Check your inputs.'); return;
+        }
+        const perception = 1.47 * speed * reaction;
+        const braking = speed ** 2 / (30 * denominator);
+        const total = perception + braking;
+        showResult(ssdResult, 'good',
+          `<h3>Stopping sight distance result</h3>
+           <p><strong>Estimated SSD:</strong> ${fmt(total)} ft</p>
+           <p>Perception-reaction distance: ${fmt(perception)} ft · Braking distance: ${fmt(braking)} ft</p>
+           <p class="formula">SSD = 1.47Vt + V² / [30(f + G)]</p>
+           <p>Here V = ${fmt(speed)} mph, t = ${fmt(reaction, 2)} s, f = ${fmt(friction, 3)}, and G = ${fmt(grade, 3)} (decimal grade).</p>`);
+      });
+      ssdForm.addEventListener('reset', () => { ssdResult.hidden = true; });
+    })();
+  </script>
+</body>
+</html>
