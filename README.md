@@ -1,19 +1,56 @@
-# Transportation Design Calculator
+# Horizontal Curve Module
 
-A small, self-contained browser app with two transportation-engineering modules:
+This repository's initial module provides calculations for simple circular
+horizontal curves in `horizontal_curves.py`.
 
-1. **Horizontal curve check** — estimates the required side-friction factor for an entered speed/radius/superelevation, and the minimum radius using the allowable friction factor entered by the user.
-2. **Stopping sight distance (SSD)** — estimates perception-reaction and braking distances, then reports their total.
+## Included calculations
 
-## Use it
+- Minimum radius from design speed, superelevation, and a supplied side-friction
+  factor. The side-friction factor is explicit because its permitted value
+  depends on the design standard and context.
+- Tangent length, curve length, middle ordinate, external distance, and PC/PT
+  stations from radius, intersection/deflection angle, and PI station.
+- Horizontal sightline clearance requirement and a pass/fail check against
+  available inside clearance.
 
-Open `index.html` in any modern web browser. Pick a module, enter the values (the example values are prefilled), and select its calculate button. The result includes a brief interpretation and the equation used. No installation, account, or internet connection is needed.
+## Units and conventions
 
-## Equations and units
+Use `units="us"` for speed in mph and distances in feet, or
+`units="metric"` for speed in km/h and distances in metres. Superelevation and
+side friction are decimals (for example, `0.08` for 8%). Curve angles are in
+degrees. Stations are numeric distances along the alignment in the selected
+distance unit; for example, `12500` means station 125+00 when using feet.
 
-The calculator uses U.S. customary units and these common simplified forms:
+The minimum-radius equations are `R = V² / (15(e + f))` (US customary) and
+`R = V² / (127(e + f))` (metric). This module does not select design values or
+replace checks against the governing roadway design standard. For sight
+distance, provide the design sight distance and actual available clearance;
+the module returns the required middle ordinate and whether the clearance is
+adequate.
 
-- Horizontal curve: `e + f = V² / (15R)` and `Rmin = V² / [15(e + fallow)]`, with speed `V` in mph, radius `R` in feet, and superelevation `e` as a decimal.
-- Stopping sight distance: `SSD = 1.47Vt + V² / [30(f + G)]`, with speed `V` in mph, reaction time `t` in seconds, friction factor `f` dimensionless, and grade `G` as a decimal (upgrade positive, downgrade negative).
+## Example
 
-The values for friction, reaction time, superelevation, and design criteria vary by course and agency. Use the factors and standards specified for your assignment; results are for learning and preliminary checks, not final engineering design.
+```python
+from horizontal_curves import (
+    check_sight_distance,
+    horizontal_curve,
+    minimum_radius,
+)
+
+radius = minimum_radius(60, superelevation=0.08, side_friction=0.12)
+curve = horizontal_curve(radius, delta_degrees=35, pi_station=12500)
+check = check_sight_distance(
+    curve.radius,
+    curve.length,
+    sight_distance=570,
+    available_clearance=18,
+)
+
+print(curve.pc_station, curve.pt_station, check.passes)
+```
+
+Run the tests with:
+
+```bash
+python -m unittest discover -s tests
+```
