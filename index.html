@@ -493,6 +493,9 @@ function calcV(I){
   const b=g1/100,a=(g2-g1)/100/(2*L);let pvc,ec,pvi,ei;
   if(I.anchor==='pvi'){pvi=s0;ei=I.elev;pvc=pvi-L/2;ec=ei-b*L/2;
     S.push({name:'PVC station and elevation',eq:'PVC = PVI − L/2 ;  elev = PVI elev − G₁(L/2)',sub:`PVC = ${sta(pvi)} − ${f(L/2)} = ${sta(pvc)} ;  elev = ${f(ei)} − ${pn(b)} × ${f(L/2)} = ${f(ec)} ft`,src:SRC.par})}
+  else if(I.anchor==='pvt'){const pt=s0,et0=I.elev;pvi=pt-L/2;ei=et0-g2/100*L/2;pvc=pvi-L/2;ec=ei-b*L/2;
+    S.push({name:'PVI station and elevation',eq:'PVI = PVT − L/2 ;  elev = PVT elev − G₂(L/2)',sub:`PVI = ${sta(pt)} − ${f(L/2)} = ${sta(pvi)} ;  elev = ${f(et0)} − ${pn(g2/100)} × ${f(L/2)} = ${f(ei)} ft`,src:SRC.par});
+    S.push({name:'PVC station and elevation',eq:'PVC = PVI − L/2 ;  elev = PVI elev − G₁(L/2)',sub:`PVC = ${sta(pvi)} − ${f(L/2)} = ${sta(pvc)} ;  elev = ${f(ei)} − ${pn(b)} × ${f(L/2)} = ${f(ec)} ft`,src:SRC.par})}
   else{pvc=s0;ec=I.elev;pvi=pvc+L/2;ei=ec+b*L/2;
     S.push({name:'PVI station and elevation',eq:'PVI = PVC + L/2 ;  elev = PVC elev + G₁(L/2)',sub:`PVI = ${sta(pvc)} + ${f(L/2)} = ${sta(pvi)} ;  elev = ${f(ec)} + ${pn(b)} × ${f(L/2)} = ${f(ei)} ft`,src:SRC.par})}
   const pvt=pvc+L,et=ei+g2/100*L/2;
@@ -501,7 +504,7 @@ function calcV(I){
   const Ym=A*L/800;
   S.push({name:'Offset at mid-curve',eq:'Y_m = A·L / 800',sub:`Y_m = ${f(A)} × ${f(L)} / 800 = ${f(Ym)} ft`,src:SRC.off});
   Object.assign(R,{a,b,pvc,ec,pvi,ei,pvt,et,Ym});
-  R.tiles.push([sta(pvc),'PVC · elev '+f(ec,2)+' ft'],[sta(pvt),'PVT · elev '+f(et,2)+' ft']);
+  R.tiles.push([sta(pvc),'PVC · elev '+f(ec,2)+' ft'],[sta(pvi),'PVI · elev '+f(ei,2)+' ft'],[sta(pvt),'PVT · elev '+f(et,2)+' ft']);
   const xs=-b/(2*a);
   if(xs>0&&xs<L){const y=a*xs*xs+b*xs+ec;R.hl={x:xs,s:pvc+xs,y};
     S.push({name:`${crest?'High':'Low'} point`,eq:'x = −b / (2a) ;  y = ax² + bx + c',sub:`x = −${pn(b)} / [2 × (${sig(a)})] = ${f(xs)} ft → station ${sta(pvc+xs)} ;  y = ${f(y)} ft`,src:SRC.hl});
@@ -704,7 +707,7 @@ const VSPEC=[
    {sel:'v-lmode',opts:[['min','Use the minimum length for SSD'],['given','I will enter the curve length'],['k','Length from a K-value']]},
    {id:'v-L',l:'Curve length, L',h:'ft (horizontal)',v:800,when:'v-lmode:given'},
    {id:'v-K',l:'K-value',h:'ft per % of A',v:151,when:'v-lmode:k'},
-   {sel:'v-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation']]},
+   {sel:'v-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation'],['pvt','I know the PVT station and elevation']]},
    {id:'v-sta',l:'Station of that point',h:'e.g. 110+00 or 11000',v:'110+00',t:'text'},
    {id:'v-elev',l:'Elevation of that point',h:'ft',v:550},
    {id:'v-q',l:'Find elevation at station',h:'optional',v:'111+00',t:'text'},
