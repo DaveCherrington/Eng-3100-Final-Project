@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#12334a">
+  <title>Transportation Design Calculator</title>
+  <meta name="claude:search" content="A two-module highway geometric design calculator for horizontal and vertical curves. Users pick what they need to find, such as minimum radius, curve elements from any two known values, maximum speed, superelevation, sight clearance, stopping sight distance, crest or sag curve length, curve length through a point or from a high point, or the design speed of an existing curve, and get every step with its equation, source and plain-language input checks. Shows a plan sketch and a profile plot.">
+  <style>
+    /* VOICE: a careful engineering calculator — exact, plain, readable
+       IDEA: a roadway plan-and-profile sheet beside the hand calculation
+       PICTURE: live plan sketch (horizontal) and profile plot (vertical) next to the key results
+       COLOUR and TYPE: the group's existing steel blue, white cards, amber and red only for input checks; system UI font
+       LAYOUT: header, module tabs, inputs left / results + drawing right, numbered step table below */
+    :root {
+      color-scheme: light;
+      --ink: #172b3a; --muted: #526777; --blue: #145a78; --blue-dark: #0e4059;
+      --line: #cbd7df; --surface: #fff; --page: #f2f6f8;
+      --good: #17613c; --warn: #815300; --bad: #9c2c24; --amber: #e6a700;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; overflow-x: clip; }
+    header { background: var(--blue-dark); color: white; padding: 2rem 1rem 1.6rem; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    header h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -.025em; line-height: 1.1; }
+    header p { margin: .45rem 0 0; color: #e0edf3; max-width: 700px; }
+    main { padding: 1.5rem 1rem 2rem; }
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Transportation Design Calculator</h1>
+      <p>Horizontal and vertical curve design. Enter the values; every result shows its steps, equation and source.</p>
+    </div>
+  </header>
+
+  <style>
+    .tabs { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
+    .tab { appearance: none; border: 2px solid var(--blue); border-radius: 8px; background: white; color: var(--blue-dark); padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer; min-height: 46px; }
+    .tab[aria-selected="true"] { background: var(--blue); color: white; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+    .calc { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+    @media (max-width: 900px) { .calc { grid-template-columns: minmax(0, 1fr); } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1rem, 3vw, 1.4rem); box-shadow: 0 3px 12px #16364a0b; }
+    .card h2 { margin: 0 0 .25rem; font-size: 1.45rem; line-height: 1.15; }
+    .intro { color: var(--muted); margin: 0 0 1rem; font-size: .95rem; }
+    fieldset { border: 0; border-top: 1px solid var(--line); padding: .8rem 0 .2rem; margin: 0; }
+    legend { font-weight: 800; color: var(--blue-dark); padding: 0 .4rem 0 0; }
+    .fld { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em; gap: .6rem; align-items: center; margin: .45rem 0; }
+    .fld > span { font-weight: 650; font-size: .95rem; line-height: 1.25; }
+    .hint { display: block; color: var(--muted); font-size: .84rem; font-weight: 400; margin-top: .1rem; }
+    input, select { width: 100%; min-height: 44px; border: 1px solid #8396a3; border-radius: 7px; padding: .5rem .6rem; color: var(--ink); background: white; font: inherit; font-size: 16px; }
+    select.full { margin: .3rem 0 .4rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+    .secondary { min-height: 44px; border-radius: 7px; padding: .5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; border: 1px solid #8396a3; background: white; color: var(--ink); }
+    .sample { font-size: .84rem; color: var(--muted); margin: .7rem 0 0; }
+    .hide { display: none !important; }
+    .res { display: grid; gap: 1rem; }
+    .big { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: .8rem; }
+    .big div { border-left: 4px solid var(--blue); padding: .2rem 0 .2rem .75rem; }
+    .big b { display: block; font-size: clamp(1.2rem, 2.3vw, 1.65rem); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .big span { font-size: .84rem; color: var(--muted); }
+    .big .pass { border-color: var(--good); } .big .fail { border-color: var(--bad); }
+    .msgs { display: grid; gap: .6rem; }
+    .msg { padding: .75rem .9rem; border-radius: 8px; border-left: 5px solid; font-size: .95rem; }
+    .msg b { display: block; }
+    .msg.err { background: #fff0ef; border-color: var(--bad); }
+    .msg.warn { background: #fff7e7; border-color: var(--warn); }
+    .msg.ok { background: #eef8f1; border-color: var(--good); }
+    .fig { position: relative; min-height: 320px; }
+    .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .fig text { font: 12px system-ui, sans-serif; fill: var(--muted); }
+    .fig .lab { fill: var(--ink); font-weight: 650; }
+    .steps { margin-top: 1.2rem; }
+    .steps h3 { margin: 0 0 .5rem; font-size: 1.2rem; }
+    .scroll { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: .82rem; color: var(--muted); font-weight: 650; }
+    td.n { font-weight: 800; color: var(--blue); white-space: nowrap; }
+    td.sub { font-variant-numeric: tabular-nums; }
+    td.src { color: var(--muted); font-size: .82rem; }
+    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border: 1px solid #e4c875; border-radius: 8px; background: #fff9e8; color: #574414; font-size: .92rem; }
+    footer { color: var(--muted); font-size: .85rem; text-align: center; padding: 0 1rem 1.5rem; }
+    @media (max-width: 600px) {
+      .tab { flex: 1 1 100%; }
+      .fld { grid-template-columns: minmax(0, 1fr) 8em; }
+      table { font-size: 13px; }
+      .stack thead { display: none; } .stack tr { display: grid; padding-block: 10px; }
+      .stack td { display: flow-root; border: 0; padding: 3px 0; padding-inline-start: 7.5em; }
+      .stack td::before { content: attr(data-l); float: inline-start; width: 7em; margin-inline-start: -7.5em; color: var(--muted); }
+      .stack td:empty { display: none; }
+    }
+  </style>
+  <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+  <style>
+    .selrow { display: block; margin: .2rem 0 .6rem; }
+    .selrow > span { display: block; font-weight: 800; color: var(--blue-dark); margin-bottom: .3rem; }
+    .modepick { background: #edf5f8; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem .2rem; margin-bottom: .6rem; }
+  </style>
+
+  <main class="wrap">
+    <nav class="tabs" aria-label="Calculator modules" role="tablist">
+      <button class="tab" id="h-tab" type="button" role="tab" aria-controls="h-panel" aria-selected="true">1. Horizontal curves</button>
+      <button class="tab" id="v-tab" type="button" role="tab" aria-controls="v-panel" aria-selected="false">2. Vertical curves</button>
+    </nav>
+
+    <section id="h-panel" role="tabpanel" aria-labelledby="h-tab">
+      <div class="calc">
+        <form class="card" id="h-form" novalidate onsubmit="return false">
+          <h2>Horizontal curve</h2>
+          <p class="intro">Simple circular curve, U.S. customary units. Pick what you need to find; results update as you type.</p>
+          <div id="h-fields"></div>
+          <div class="actions"><button type="button" class="secondary" data-reset="h">Reset values</button><button type="button" class="secondary" data-copy="h">Copy steps</button></div>
+          <p class="sample">Opening values are made-up samples.</p>
+        </form>
+        <div class="res">
+          <div class="msgs" id="h-msgs" role="status" aria-live="polite"></div>
+          <div class="card"><div class="big" id="h-big"></div></div>
+          <div class="card" id="h-figc"><div class="fig"><svg id="h-svg" role="img" aria-label="Plan sketch of the curve"></svg></div></div>
+        </div>
+      </div>
+      <div class="card steps"><h3>Steps</h3><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Step</th><th>Equation</th><th>Substitution and result</th><th>Source</th></tr></thead><tbody id="h-steps"></tbody></table></div></div>
+    </section>
+
+    <section id="v-panel" role="tabpanel" aria-labelledby="v-tab" hidden>
+      <div class="calc">
+        <form class="card" id="v-form" novalidate onsubmit="return false">
+          <h2>Vertical curve</h2>
+          <p class="intro">Equal-tangent parabolic curve, U.S. customary units. Crest or sag is decided from the grades.</p>
+          <div id="v-fields"></div>
+          <div class="actions"><button type="button" class="secondary" data-reset="v">Reset values</button><button type="button" class="secondary" data-copy="v">Copy steps</button></div>
+          <p class="sample">Opening values are made-up samples.</p>
+        </form>
+        <div class="res">
+          <div class="msgs" id="v-msgs" role="status" aria-live="polite"></div>
+          <div class="card"><div class="big" id="v-big"></div></div>
+          <div class="card" id="v-figc"><div class="fig"><svg id="v-svg" role="img" aria-label="Profile of the vertical curve"></svg></div></div>
+        </div>
+      </div>
+      <div class="card steps"><h3>Steps</h3><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Step</th><th>Equation</th><th>Substitution and result</th><th>Source</th></tr></thead><tbody id="v-steps"></tbody></table></div></div>
+    </section>
+
+    <aside class="notice"><strong>For learning and preliminary checks only.</strong> Results depend on the assumptions and factors entered. Confirm equations, design criteria, units and rounding with your course materials before using a result. Calculations run at full precision (g = 32.2 ft/s², 1 mi/h = 1.4667 ft/s); displayed values are rounded.</aside>
+  </main>
+  <footer>Transportation Design Calculator · Equations from Mannering &amp; Washburn, <i>Principles of Highway Engineering and Traffic Analysis</i>, Ch. 3 · Runs in your browser; no data is sent anywhere.</footer>
+
+<script>
+{
+/*CALC-START*/
+// Sources shown beside each step. Add the equation numbers from your edition here.
+const SRC={
+  v:'Unit conversion: 1 mi/h = 5280/3600 ft/s',
+  rmin:'Minimum radius R = V² / [g(f_s + e)] — M&W Ch. 3',
+  freq:'Same radius equation solved for the unknown — M&W Ch. 3',
+  deg:'Degree of curve, arc definition D = 18,000/(πR) — M&W Ch. 3',
+  T:'Tangent length T = R tan(Δ/2) — M&W Ch. 3',
+  L:'Curve length L = πRΔ/180 — M&W Ch. 3',
+  M:'Middle ordinate M = R[1 − cos(Δ/2)] — M&W Ch. 3',
+  E:'External distance E = R[1/cos(Δ/2) − 1] — M&W Ch. 3',
+  LC:'Long chord LC = 2R sin(Δ/2) — curve geometry',
+  inv:'Curve-element equation solved for the unknown — M&W Ch. 3',
+  sta:'Stationing: PC = PI − T, PT = PC + L — M&W Ch. 3',
+  ssd:'Stopping sight distance SSD = V₁t_r + V₁²/[2g(a/g ± G)] — M&W Ch. 3',
+  ms:'Sight-obstruction offset M_s = R_v[1 − cos(90 SSD/(πR_v))] — M&W Ch. 3',
+  msl:'Offset when SSD > L (sight line extends past the curve ends)',
+  smax:'Offset equation solved for SSD — M&W Ch. 3',
+  A:'Algebraic grade difference A = |G₁ − G₂| — M&W Ch. 3',
+  crest:'Crest curve length for SSD (S < L and S > L forms) — M&W Ch. 3',
+  sag:'Sag curve length for headlight SSD (S < L and S > L forms) — M&W Ch. 3',
+  K:'K-value K = L / A — M&W Ch. 3',
+  par:'Parabola y = ax² + bx + c, a = (G₂ − G₁)/(2L), b = G₁ — M&W Ch. 3',
+  hl:'High/low point where dy/dx = 0: x = −b/(2a) = G₁L/(G₁ − G₂) — M&W Ch. 3',
+  off:'Offset from initial tangent Y = A x²/(200L) — M&W Ch. 3'
+};
+const G=32.2,MPH=5280/3600,R2D=180/Math.PI;
+const f=(x,d)=>{if(!isFinite(x))return '—';const a=Math.abs(x);if(d===undefined)d=a>=100?2:a>=10?2:a>=1?3:a>=0.01?4:6;return String(+x.toFixed(d)).replace('-','−')};
+const pn=x=>x<0?`(${f(x)})`:f(x);
+const sig=x=>x===0?'0':x.toPrecision(5).replace('-','−');
+const bad=x=>typeof x!=='number'||isNaN(x);
+const parseSta=s=>{s=String(s==null?'':s).trim().replace(/\s/g,'');if(!s)return NaN;if(/^-?\d+(\.\d+)?$/.test(s))return Number(s);const m=s.match(/^(-?\d+)\+(\d+(\.\d+)?)$/);if(!m)return NaN;const h=Number(m[1]),r=Number(m[2]);if(r>=100)return NaN;return h<0?h*100-r:h*100+r};
+const sta=x=>{if(!isFinite(x))return '—';const neg=x<0,a=Math.abs(Math.round(x*100)/100),h=Math.floor(a/100),r=a-h*100;return (neg?'−':'')+h+'+'+(r<10?'0':'')+r.toFixed(2)};
+const blank=s=>String(s==null?'':s).trim()==='';
+function box(){const M=[],S=[];return{M,S,R:{M,S},err:t=>M.push({l:'err',t}),warn:t=>M.push({l:'warn',t}),ok:t=>M.push({l:'ok',t}),failed:()=>M.some(m=>m.l==='err')}}
+
+/* ---- stopping sight distance pieces ---- */
+function brakeDen(I,err,warn){
+  if(bad(I.g)){err('Enter the grade in percent (0 for level).');return null}
+  if(Math.abs(I.g)>12)warn(`A ${f(I.g)}% grade is steeper than most highways. Check that the grade is in percent.`);
+  const Gd=I.g/100;let base,bs;
+  if(I.brk==='a'){if(bad(I.a)||I.a<=0){err('Deceleration rate a must be greater than 0 ft/s².');return null}base=I.a/G;bs=`${f(I.a)}/32.2`}
+  else{if(bad(I.bf)||I.bf<=0){err('Braking friction factor f must be greater than 0.');return null}base=I.bf;bs=f(I.bf)}
+  const den=base+Gd;
+  if(den<=0){err(`On a ${f(I.g)}% grade the braking term ${I.brk==='a'?'(a/g + G)':'(f + G)'} = ${f(den)} is zero or negative: the vehicle could never stop, so there is no stopping distance. Check the grade sign (downgrade is negative).`);return null}
+  return{den,base,Gd,denS:`${bs} ${Gd<0?'−':'+'} ${f(Math.abs(Gd))}`,eqB:I.brk==='a'?'a/g ± G':'f ± G'};
+}
+function ssdCalc(I,S,err,warn){
+  if(I.mode==='given'){if(bad(I.ssd)||I.ssd<=0){err('Stopping sight distance must be greater than 0 ft.');return NaN}
+    S.push({name:'Stopping sight distance',eq:'SSD = given',sub:`SSD = ${f(I.ssd)} ft`,src:'Input'});return I.ssd}
+  if(bad(I.v)||I.v<=0){err('Speed must be greater than 0 mi/h.');return NaN}
+  if(bad(I.tr)||I.tr<0){err('Perception–reaction time must be 0 s or more.');return NaN}
+  const B=brakeDen(I,err,warn);if(!B)return NaN;
+  const V1=I.v*MPH,dr=V1*I.tr,db=V1*V1/(2*G*B.den);
+  S.push({name:'Speed in ft/s',eq:'V₁ = V × 5280/3600',sub:`V₁ = ${f(I.v)} × 1.4667 = ${f(V1)} ft/s`,src:SRC.v});
+  S.push({name:'Perception–reaction distance',eq:'d_r = V₁ · t_r',sub:`d_r = ${f(V1)} × ${f(I.tr)} = ${f(dr)} ft`,src:SRC.ssd});
+  S.push({name:'Braking distance',eq:`d_b = V₁² / [2g(${B.eqB})]`,sub:`d_b = ${f(V1)}² / [2 × 32.2 × (${B.denS})] = ${f(db)} ft`,src:SRC.ssd});
+  S.push({name:'Stopping sight distance',eq:'SSD = d_r + d_b',sub:`SSD = ${f(dr)} + ${f(db)} = ${f(dr+db)} ft`,src:SRC.ssd});
+  return dr+db;
+}
+function vFromSSD(ssd,I,S,err,warn){
+  if(bad(I.tr)||I.tr<0){err('Perception–reaction time must be 0 s or more.');return NaN}
+  const B=brakeDen(I,err,warn);if(!B)return NaN;
+  const k=1/(2*G*B.den),V1=(-I.tr+Math.sqrt(I.tr*I.tr+4*k*ssd))/(2*k);
+  S.push({name:'Speed from SSD',eq:`SSD = V₁t_r + kV₁², k = 1/[2g(${B.eqB})] → V₁ = [−t_r + √(t_r² + 4k·SSD)] / (2k)`,sub:`k = 1/[2 × 32.2 × (${B.denS})] = ${sig(k)} ;  V₁ = [−${f(I.tr)} + √(${f(I.tr)}² + 4 × ${sig(k)} × ${f(ssd)})] / (2 × ${sig(k)}) = ${f(V1)} ft/s`,src:SRC.ssd});
+  S.push({name:'Speed in mi/h',eq:'V = V₁ / 1.4667',sub:`V = ${f(V1)} / 1.4667 = ${f(V1/MPH)} mi/h`,src:SRC.v});
+  return V1/MPH;
+}
+function calcSSD(I){
+  const{R,S,err,warn,failed}=box();const p=I;
+  const need=(k,msg,cond)=>{if(bad(p[k])||!cond(p[k]))err(msg)};
+  if(p.find!=='v')need('v','Speed must be greater than 0 mi/h.',x=>x>0);
+  if(p.find!=='tr')need('tr','Perception–reaction time must be 0 s or more.',x=>x>=0);
+  if(p.find!=='ssd')need('ssd','Stopping sight distance must be greater than 0 ft.',x=>x>0);
+  if(p.find!=='g')need('g','Enter the grade in percent (0 for level).',x=>true);
+  if(p.find!=='brk'){if(p.brk==='a')need('a','Deceleration rate must be greater than 0 ft/s².',x=>x>0);else need('bf','Braking friction must be greater than 0.',x=>x>0)}
+  if(failed())return R;
+  let out;
+  if(p.find==='ssd'){out=ssdCalc({...p,mode:'calc'},S,err,warn);R.tiles=[[f(out,1)+' ft','Stopping sight distance']]}
+  else if(p.find==='v'){out=vFromSSD(p.ssd,p,S,err,warn);R.tiles=[[f(out,2)+' mi/h','Speed V']]}
+  else{
+    const V1=p.v*MPH;S.push({name:'Speed in ft/s',eq:'V₁ = V × 5280/3600',sub:`V₁ = ${f(p.v)} × 1.4667 = ${f(V1)} ft/s`,src:SRC.v});
+    if(p.find==='tr'){const B=brakeDen(p,err,warn);if(!B)return R;const db=V1*V1/(2*G*B.den);
+      S.push({name:'Braking distance',eq:`d_b = V₁² / [2g(${B.eqB})]`,sub:`d_b = ${f(V1)}² / [2 × 32.2 × (${B.denS})] = ${f(db)} ft`,src:SRC.ssd});
+      if(p.ssd<=db){err(`SSD of ${f(p.ssd)} ft is not longer than the braking distance alone (${f(db)} ft), so the reaction time would be zero or negative.`);return R}
+      out=(p.ssd-db)/V1;S.push({name:'Perception–reaction time',eq:'t_r = (SSD − d_b) / V₁',sub:`t_r = (${f(p.ssd)} − ${f(db)}) / ${f(V1)} = ${f(out)} s`,src:SRC.ssd});R.tiles=[[f(out,3)+' s','Perception–reaction time']]}
+    else{const dr=V1*p.tr;S.push({name:'Perception–reaction distance',eq:'d_r = V₁ · t_r',sub:`d_r = ${f(V1)} × ${f(p.tr)} = ${f(dr)} ft`,src:SRC.ssd});
+      if(p.ssd<=dr){err(`SSD of ${f(p.ssd)} ft is not longer than the reaction distance (${f(dr)} ft), so no braking distance is left.`);return R}
+      const den=V1*V1/(2*G*(p.ssd-dr));
+      S.push({name:'Braking term',eq:'(a/g ± G) or (f ± G) = V₁² / [2g(SSD − d_r)]',sub:`= ${f(V1)}² / [2 × 32.2 × (${f(p.ssd)} − ${f(dr)})] = ${f(den)}`,src:SRC.ssd});
+      if(p.find==='g'){const base=p.brk==='a'?p.a/G:p.bf;out=(den-base)*100;
+        S.push({name:'Grade',eq:p.brk==='a'?'G = term − a/g':'G = term − f',sub:`G = ${f(den)} − ${p.brk==='a'?f(p.a)+'/32.2':f(p.bf)} = ${f(out/100)} → ${f(out)}%`,src:SRC.ssd});
+        if(Math.abs(out)>12)warn(`The grade works out to ${f(out)}%, steeper than most highways. Check the inputs.`);
+        R.tiles=[[f(out,2)+'%','Grade G '+(out<0?'(downgrade)':'(upgrade)')]]}
+      else{const base=den-p.g/100;if(base<=0){err('The grade alone provides all the braking needed, so the deceleration/friction would be zero or negative. Check the grade sign.');return R}
+        if(p.brk==='a'){out=base*G;S.push({name:'Deceleration rate',eq:'a = g × (term − G)',sub:`a = 32.2 × (${f(den)} − ${pn(p.g/100)}) = ${f(out)} ft/s²`,src:SRC.ssd});R.tiles=[[f(out,2)+' ft/s²','Deceleration rate a']]}
+        else{out=base;S.push({name:'Braking friction',eq:'f = term − G',sub:`f = ${f(den)} − ${pn(p.g/100)} = ${f(out)}`,src:SRC.ssd});R.tiles=[[f(out,4),'Braking friction factor f']]}}
+    }
+  }
+  return R;
+}
+
+/* ---- horizontal geometry shared ---- */
+function geometry(r,delta,st,sv,S,err,warn){
+  const h=delta/2/R2D,T=r*Math.tan(h),L=Math.PI*r*delta/180,Mo=r*(1-Math.cos(h)),E=r*(1/Math.cos(h)-1),LC=2*r*Math.sin(h);
+  S.push({name:'Tangent length',eq:'T = R tan(Δ/2)',sub:`T = ${f(r)} × tan(${f(delta/2)}°) = ${f(T)} ft`,src:SRC.T});
+  S.push({name:'Curve length',eq:'L = πRΔ / 180',sub:`L = π × ${f(r)} × ${f(delta)} / 180 = ${f(L)} ft`,src:SRC.L});
+  S.push({name:'Middle ordinate',eq:'M = R[1 − cos(Δ/2)]',sub:`M = ${f(r)} × [1 − cos(${f(delta/2)}°)] = ${f(Mo)} ft`,src:SRC.M});
+  S.push({name:'External distance',eq:'E = R[1/cos(Δ/2) − 1]',sub:`E = ${f(r)} × [1/cos(${f(delta/2)}°) − 1] = ${f(E)} ft`,src:SRC.E});
+  S.push({name:'Long chord',eq:'LC = 2R sin(Δ/2)',sub:`LC = 2 × ${f(r)} × sin(${f(delta/2)}°) = ${f(LC)} ft`,src:SRC.LC});
+  const g={r,delta,T,L,Mo,E,LC};
+  if(blank(sv))return g;
+  const s0=parseSta(sv);if(isNaN(s0)){err('Station must look like 125+00 or 12500 (the part after + must be under 100).');return g}
+  let pi,pc,pt;
+  if(st==='pc'){pc=s0;pi=pc+T;pt=pc+L;S.push({name:'PI station',eq:'PI = PC + T',sub:`PI = ${sta(pc)} + ${f(T)} = ${sta(pi)}`,src:SRC.sta})}
+  else if(st==='pt'){pt=s0;pc=pt-L;pi=pc+T;S.push({name:'PC station',eq:'PC = PT − L',sub:`PC = ${sta(pt)} − ${f(L)} = ${sta(pc)}`,src:SRC.sta});S.push({name:'PI station',eq:'PI = PC + T',sub:`PI = ${sta(pc)} + ${f(T)} = ${sta(pi)}`,src:SRC.sta})}
+  else{pi=s0;pc=pi-T;pt=pc+L;S.push({name:'PC station',eq:'PC = PI − T',sub:`PC = ${sta(pi)} − ${f(T)} = ${sta(pc)}`,src:SRC.sta})}
+  if(st!=='pt')S.push({name:'PT station',eq:'PT = PC + L  (not PI + T)',sub:`PT = ${sta(pc)} + ${f(L)} = ${sta(pt)}`,src:SRC.sta});
+  if(pc<0)warn('The PC falls before station 0+00. Check the station and the radius.');
+  return Object.assign(g,{pi,pc,pt});
+}
+const geoTiles=g=>{const t=[[f(g.r,2)+' ft','Radius R'],[f(g.delta,3)+'°','Deflection angle Δ'],[f(g.T,2)+' ft','Tangent T'],[f(g.L,2)+' ft','Curve length L'],[f(g.Mo,2)+' ft','Middle ordinate M'],[f(g.E,2)+' ft','External distance E'],[f(g.LC,2)+' ft','Long chord LC']];
+  if(isFinite(g.pc))t.push([sta(g.pc),'PC station'],[sta(g.pi),'PI station'],[sta(g.pt),'PT station']);return t};
+
+function edgeStep(I,ms,S,err){if(I.mref!=='edge')return 0;
+  if(bad(I.lw)||I.lw<=0){err('Lane width must be greater than 0 ft.');return NaN}
+  if(ms!==null)S.push({name:'Clearance from shoulder edge',eq:'M_edge = M_s − (lane width)/2',sub:`M_edge = ${f(ms)} − ${f(I.lw)}/2 = ${f(ms-I.lw/2)} ft`,src:'Lane center is half a lane width from the inside edge'});
+  return I.lw/2}
+/* ---- H mode: design ---- */
+function calcH(I){
+  const{R,S,M,err,warn,ok,failed}=box();
+  const{v,e:eP,fs,delta}=I;
+  if(bad(v)||v<=0)err('Design speed must be a number greater than 0 mi/h.');
+  if(bad(eP)||eP<0)err('Superelevation must be 0% or more. A negative (adverse) cross slope is outside this method.');
+  else if(eP>12)warn(`Superelevation of ${f(eP)}% is above the 12% usually treated as the maximum. Check that e is in percent (enter 6 for 6%).`);
+  if(bad(fs)||fs<=0)err('Side-friction factor must be greater than 0.');
+  else if(fs>0.5)warn(`f_s = ${f(fs)} is far above design side-friction values (about 0.08–0.38). Check that it is a decimal, not a percent.`);
+  if(bad(delta))err('Enter the deflection angle Δ in degrees.');
+  else if(delta<=0||delta>=180)err('Deflection angle must be between 0° and 180°. At 180° the tangents are parallel, tan(Δ/2) is infinite and the curve has no PI.');
+  if(failed())return R;
+  const e=eP/100,V1=v*MPH;
+  S.push({name:'Speed in ft/s',eq:'V = V(mi/h) × 5280/3600',sub:`V = ${f(v)} × 1.4667 = ${f(V1)} ft/s`,src:SRC.v});
+  if(bad(I.off)||I.off<0){err('Centerline-to-inside-lane offset must be 0 ft or more.');return R}
+  const rmin=V1*V1/(G*(fs+e)),off=I.off;
+  S.push({name:'Minimum radius (to inside-lane center)',eq:'R_v,min = V² / [g(f_s + e)]',sub:`R_v,min = ${f(V1)}² / [32.2 × (${f(fs)} + ${f(e)})] = ${f(rmin)} ft`,src:SRC.rmin});
+  let r,rv;
+  if(I.rmode==='min'||I.rmode==='rv'){
+    if(I.rmode==='rv'){if(bad(I.rv)||I.rv<=0){err('R_v must be greater than 0 ft.');return R}rv=I.rv;S.push({name:'Inside-lane radius (given)',eq:'R_v = given (e.g. Table 3.5)',sub:`R_v = ${f(rv)} ft`,src:'Input'})}
+    else{rv=rmin;S.push({name:'Inside-lane radius used',eq:'R_v = R_v,min',sub:`R_v = ${f(rv)} ft`,src:SRC.rmin})}
+    r=rv+off;S.push({name:'Roadway centerline radius',eq:'R = R_v + offset',sub:`R = ${f(rv)} + ${f(off)} = ${f(r)} ft`,src:'Inside-lane center to roadway centerline'})}
+  else{
+    if(I.rmode==='d'){if(bad(I.d)||I.d<=0){err('Degree of curve must be greater than 0°.');return R}
+      r=18000/(Math.PI*I.d);S.push({name:'Centerline radius from degree of curve',eq:'R = 18,000 / (πD)',sub:`R = 18,000 / (π × ${f(I.d)}) = ${f(r)} ft`,src:SRC.deg})}
+    else{if(bad(I.r)||I.r<=0){err('Radius must be greater than 0 ft.');return R}r=I.r;
+      S.push({name:'Degree of curve',eq:'D = 18,000 / (πR)',sub:`D = 18,000 / (π × ${f(r)}) = ${f(18000/(Math.PI*r))}°`,src:SRC.deg})}
+    rv=r-off;
+    if(rv<=0){err(`The offset ${f(off)} ft is not smaller than the radius ${f(r)} ft, so the inside-lane radius R_v would be zero or negative.`);return R}
+    S.push({name:'Radius to inside-lane center',eq:'R_v = R − offset',sub:`R_v = ${f(r)} − ${f(off)} = ${f(rv)} ft`,src:SRC.ms})}
+  const freq=V1*V1/(G*rv)-e,rok=rv>=rmin*(1-1e-9);
+  if(I.rmode!=='min'){
+    S.push({name:'Side friction needed on this curve',eq:'f_needed = V² / (gR_v) − e',sub:`f = ${f(V1)}² / (32.2 × ${f(rv)}) − ${f(e)} = ${f(freq)}  ${rok?'≤':'>'} f_s = ${f(fs)}`,src:SRC.freq});
+    if(!rok)warn(`R_v = ${f(rv)} ft is below the minimum of ${f(rmin)} ft for ${f(v)} mi/h. The curve needs side friction of ${f(freq)}, more than the allowed ${f(fs)}. Use a larger radius, more superelevation, or a lower design speed.`);
+    if(freq<0)ok(`Superelevation alone balances the curve at ${f(v)} mi/h (needed f is negative), so no side friction is required.`);
+  }
+  const g=geometry(r,delta,I.st,I.sv,S,err,warn);Object.assign(R,g,{draw:true});
+  R.tiles=[[f(rmin,1)+' ft','Minimum R_v (inside-lane center)'],[f(rv,1)+' ft','Inside-lane radius R_v',I.rmode==='min'?'':rok?'pass':'fail'],[f(r,1)+' ft','Centerline radius R'],...geoTiles(g).slice(2)];
+  if(failed())return R;
+  const ssd=ssdCalc({mode:I.smode,ssd:I.ssd,v,tr:I.tr,brk:I.brk,a:I.a,bf:I.bf,g:I.g},S,err,warn);
+  if(isNaN(ssd))return R;
+  if(ssd>=Math.PI*rv){err(`SSD of ${f(ssd)} ft is longer than half a circle of radius ${f(rv)} ft, beyond the range of the sight-offset equation. Check the SSD and radius.`);return R}
+  const Lv=Math.PI*rv*delta/180;let ms;
+  if(ssd<=Lv){ms=rv*(1-Math.cos(ssd/(2*rv)));
+    S.push({name:'Required sight clearance',eq:'M_s = R_v[1 − cos(90·SSD / (πR_v))]',sub:`M_s = ${f(rv)} × [1 − cos(90 × ${f(ssd)} / (π × ${f(rv)}))] = ${f(ms)} ft`,src:SRC.ms})}
+  else{const hc=Lv/(2*rv);ms=rv*(1-Math.cos(hc))+(ssd-Lv)/2*Math.sin(hc);
+    warn(`SSD (${f(ssd)} ft) is longer than the inside-lane curve length (${f(Lv)} ft). The usual M_s equation assumes the sight line stays on the curve, so the longer-sight-distance form is used instead. Check which form your course expects.`);
+    S.push({name:'Required sight clearance (SSD > L)',eq:'M_s = R_v[1 − cos(L/(2R_v))] + (SSD − L)/2 · sin(L/(2R_v))',sub:`L_v = ${f(Lv)} ft;  M_s = ${f(rv)}[1 − cos(${f(hc*R2D)}°)] + (${f(ssd)} − ${f(Lv)})/2 × sin(${f(hc*R2D)}°) = ${f(ms)} ft`,src:SRC.msl})}
+  Object.assign(R,{ssd,rv,ms});
+  const hw=edgeStep(I,ms,S,err);if(isNaN(hw))return R;const mreq=ms-hw,where=hw?' from shoulder edge':'';
+  let sok;
+  if(!bad(I.mav)){
+    if(I.mav<0){err('Available clearance cannot be negative.');return R}
+    const mc=I.mav+hw;sok=mc>=ms-1e-9;
+    S.push({name:'Clearance check',eq:`available M ≥ required M${hw?'_edge':'_s'} ?`,sub:`${f(I.mav)} ft ${sok?'≥':'<'} ${f(mreq)} ft → ${sok?'adequate':'NOT adequate'}`,src:SRC.ms});
+    if(mc<rv){const smax=2*rv*Math.acos((rv-mc)/rv);
+      S.push({name:'Longest SSD this clearance allows',eq:'SSD = (πR_v/90) · cos⁻¹[(R_v − M) / R_v], M from lane center',sub:`SSD = (π × ${f(rv)}/90) × cos⁻¹[(${f(rv)} − ${f(mc)}) / ${f(rv)}] = ${f(smax)} ft${smax>Lv?'  (longer than the curve, so only approximate)':''}`,src:SRC.smax})}
+    if(!sok)warn(`The available clearance of ${f(I.mav)} ft${where} is less than the ${f(mreq)} ft needed. Drivers cannot see far enough to stop: move the obstruction back, flatten the curve, or lower the speed.`);
+  }
+  R.tiles.push([f(ssd,1)+' ft','Stopping sight distance'],[f(mreq,2)+' ft','Clearance needed'+(hw?' from shoulder edge':' M_s'),sok===undefined?'':sok?'pass':'fail']);
+  return R;
+}
+
+/* ---- H mode: curve from any two values ---- */
+const KL={r:'R',d:'D',delta:'Δ',t:'T',l:'L',m:'M',e:'E',lc:'LC'};
+const PHI={t:h=>Math.tan(h),l:h=>2*h,m:h=>1-Math.cos(h),e:h=>1/Math.cos(h)-1,lc:h=>2*Math.sin(h)};
+const PHS={t:'tan(Δ/2)',l:'πΔ/180',m:'1 − cos(Δ/2)',e:'1/cos(Δ/2) − 1',lc:'2 sin(Δ/2)'};
+function calcGeom(I){
+  const{R,S,err,warn,failed}=box();
+  if(I.k1t===I.k2t){err('Pick two different known values.');return R}
+  const K={};
+  for(const[t,v]of[[I.k1t,I.k1],[I.k2t,I.k2]]){if(bad(v)||v<=0)err(`${KL[t]} must be a number greater than 0.`);else K[t]=v}
+  if(failed())return R;
+  if(K.r!==undefined&&K.d!==undefined){err('R and D describe the same thing (R = 18,000/(πD)). Give one of them plus one other value.');return R}
+  if(K.delta!==undefined&&K.delta>=180){err('Deflection angle must be less than 180°.');return R}
+  if(K.d!==undefined){K.r=18000/(Math.PI*K.d);S.push({name:'Radius from degree of curve',eq:'R = 18,000 / (πD)',sub:`R = 18,000 / (π × ${f(K.d)}) = ${f(K.r)} ft`,src:SRC.deg})}
+  let r=K.r,delta=K.delta;const el=Object.keys(K).filter(k=>PHI[k]);
+  if(r!==undefined&&delta===undefined){const k=el[0],x=K[k];let h;
+    if(k==='t')h=Math.atan(x/r);
+    else if(k==='l'){if(x>=Math.PI*r){err(`L = ${f(x)} ft is at least half the circle (πR = ${f(Math.PI*r)} ft), which would make Δ 180° or more.`);return R}h=x/(2*r)}
+    else if(k==='m'){if(x>=r){err('M must be smaller than R (M equals R only at Δ = 180°).');return R}h=Math.acos(1-x/r)}
+    else if(k==='e')h=Math.acos(r/(r+x));
+    else{if(x>=2*r){err('The long chord must be shorter than 2R (the diameter).');return R}h=Math.asin(x/(2*r))}
+    delta=2*h*R2D;
+    const inv={t:`Δ = 2 tan⁻¹(T/R)`,l:`Δ = 180L/(πR)`,m:`Δ = 2 cos⁻¹(1 − M/R)`,e:`Δ = 2 cos⁻¹[R/(R + E)]`,lc:`Δ = 2 sin⁻¹[LC/(2R)]`}[k];
+    const subs={t:`2 tan⁻¹(${f(x)}/${f(r)})`,l:`180 × ${f(x)}/(π × ${f(r)})`,m:`2 cos⁻¹(1 − ${f(x)}/${f(r)})`,e:`2 cos⁻¹[${f(r)}/(${f(r)} + ${f(x)})]`,lc:`2 sin⁻¹[${f(x)}/(2 × ${f(r)})]`}[k];
+    S.push({name:`Δ from R and ${KL[k]}`,eq:inv,sub:`Δ = ${subs} = ${f(delta)}°`,src:SRC.inv})}
+  else if(delta!==undefined&&r===undefined){const k=el[0],x=K[k],h=delta/2/R2D;r=x/PHI[k](h);
+    S.push({name:`R from Δ and ${KL[k]}`,eq:`R = ${KL[k]} / [${PHS[k]}]`,sub:`R = ${f(x)} / [${PHS[k].replace('Δ',f(delta))}] = ${f(r)} ft`,src:SRC.inv})}
+  else if(r===undefined){const[k1,k2]=el,tg=K[k1]/K[k2],F=h=>PHI[k1](h)/PHI[k2](h)-tg;
+    const N=4000,lo=1e-6,hi=Math.PI/2-1e-6,roots=[];let pv=F(lo),px=lo;
+    for(let i=1;i<=N;i++){const x=lo+(hi-lo)*i/N,v=F(x);if(pv===0)roots.push(px);else if(pv*v<0){let a=px,b=x;for(let j=0;j<100;j++){const m=(a+b)/2;if(F(a)*F(m)<=0)b=m;else a=m}roots.push((a+b)/2)}pv=v;px=x}
+    if(!roots.length){err(`No curve has ${KL[k1]}/${KL[k2]} = ${f(tg)}. Check the values (for example, E is always larger than M, and T is always larger than LC/2).`);return R}
+    const h=roots[0];delta=2*h*R2D;r=K[k1]/PHI[k1](h);
+    if(roots.length>1)warn(`Two curves fit these values: Δ = ${roots.map(x=>f(2*x*R2D)).join('° and Δ = ')}°. Results use the first; check which one the problem means.`);
+    S.push({name:'Δ by trial',eq:`${KL[k1]}/${KL[k2]} = [${PHS[k1]}] / [${PHS[k2]}]  (R cancels; solve for Δ by trial)`,sub:`${f(K[k1])}/${f(K[k2])} = ${f(tg)} → Δ = ${f(delta)}°`,src:SRC.inv});
+    S.push({name:'Radius',eq:`R = ${KL[k1]} / [${PHS[k1]}]`,sub:`R = ${f(K[k1])} / [${PHS[k1].replace('Δ',f(delta))}] = ${f(r)} ft`,src:SRC.inv})}
+  if(!(delta>0&&delta<180)){err('The values give a deflection angle outside 0°–180°.');return R}
+  S.push({name:'Degree of curve',eq:'D = 18,000 / (πR)',sub:`D = 18,000 / (π × ${f(r)}) = ${f(18000/(Math.PI*r))}°`,src:SRC.deg});
+  const g=geometry(r,delta,I.st,I.sv,S,err,warn);Object.assign(R,g,{draw:true});
+  R.tiles=geoTiles(g);R.tiles.splice(2,0,[f(18000/(Math.PI*r),3)+'°','Degree of curve D']);
+  return R;
+}
+
+/* ---- H mode: speed / radius / e / f ---- */
+function calcSpeed(I){
+  const{R,S,err,warn,ok,failed}=box();const fd=I.find;
+  if(fd!=='v'&&(bad(I.v)||I.v<=0))err('Speed must be greater than 0 mi/h.');
+  if(fd!=='r'&&(bad(I.r)||I.r<=0))err('Radius must be greater than 0 ft.');
+  if(fd!=='e'&&(bad(I.e)||I.e<0))err('Superelevation must be 0% or more.');
+  if(fd!=='f'&&(bad(I.fs)||I.fs<0))err('Side friction must be 0 or more.');
+  if(failed())return R;
+  const e=I.e/100;
+  if(fd==='v'||fd==='r'){const den=I.fs+e;if(den<=0){err('f + e is zero, so the curve has nothing holding the vehicle on it.');return R}
+    if(I.fs>0.5)warn(`f = ${f(I.fs)} is far above design side-friction values. Check that it is a decimal.`);
+    if(I.e>12)warn(`Superelevation of ${f(I.e)}% is above the usual 12% maximum.`);
+    if(fd==='v'){const V1=Math.sqrt(G*I.r*den);S.push({name:'Speed from radius',eq:'R = V²/[g(f + e)] → V = √[gR(f + e)]',sub:`V = √[32.2 × ${f(I.r)} × (${f(I.fs)} + ${f(e)})] = ${f(V1)} ft/s`,src:SRC.freq});
+      S.push({name:'Speed in mi/h',eq:'V = V(ft/s) / 1.4667',sub:`V = ${f(V1)} / 1.4667 = ${f(V1/MPH)} mi/h`,src:SRC.v});
+      ok('Design side-friction values depend on speed. If f came from a speed-based table, check that the speed found matches the speed the f value was chosen for.');
+      R.tiles=[[f(V1/MPH,2)+' mi/h','Maximum speed V']]}
+    else{const V1=I.v*MPH,r=V1*V1/(G*den);S.push({name:'Speed in ft/s',eq:'V = V × 5280/3600',sub:`V = ${f(I.v)} × 1.4667 = ${f(V1)} ft/s`,src:SRC.v});
+      S.push({name:'Minimum radius',eq:'R = V² / [g(f + e)]',sub:`R = ${f(V1)}² / [32.2 × (${f(I.fs)} + ${f(e)})] = ${f(r)} ft`,src:SRC.rmin});
+      S.push({name:'Degree of curve',eq:'D = 18,000 / (πR)',sub:`D = ${f(18000/(Math.PI*r))}°`,src:SRC.deg});
+      R.tiles=[[f(r,1)+' ft','Minimum radius R_v'],[f(18000/(Math.PI*r),3)+'°','Degree of curve D']]}}
+  else{const V1=I.v*MPH,dem=V1*V1/(G*I.r);
+    S.push({name:'Speed in ft/s',eq:'V = V × 5280/3600',sub:`V = ${f(I.v)} × 1.4667 = ${f(V1)} ft/s`,src:SRC.v});
+    S.push({name:'Total demand',eq:'f + e = V² / (gR)',sub:`f + e = ${f(V1)}² / (32.2 × ${f(I.r)}) = ${f(dem)}`,src:SRC.freq});
+    if(fd==='e'){const x=dem-I.fs;S.push({name:'Superelevation needed',eq:'e = V²/(gR) − f',sub:`e = ${f(dem)} − ${f(I.fs)} = ${f(x)} → ${f(x*100)}%`,src:SRC.freq});
+      if(x<0)ok('Side friction alone holds the vehicle on this curve, so no superelevation is needed (e works out negative).');
+      if(x>0.12)warn(`e = ${f(x*100)}% is above the usual 12% maximum, so this curve is too sharp for the speed.`);
+      R.tiles=[[f(x*100,2)+'%','Superelevation e needed']]}
+    else{const x=dem-e;S.push({name:'Side friction needed',eq:'f = V²/(gR) − e',sub:`f = ${f(dem)} − ${f(e)} = ${f(x)}`,src:SRC.freq});
+      if(x<0)ok('Superelevation alone balances the curve, so no side friction is needed (f works out negative).');
+      if(x>0.5)warn(`f = ${f(x)} is far above what tires can provide in design. The curve is too sharp for this speed.`);
+      R.tiles=[[f(x,4),'Side friction f needed']]}}
+  return R;
+}
+
+/* ---- H mode: sight clearance ---- */
+function calcSight(I){
+  const{R,S,err,warn,failed}=box();const fd=I.find;
+  if(bad(I.off)||I.off<0)err('Centerline-to-inside-lane offset must be 0 ft or more.');
+  if(fd!=='r'&&(bad(I.r)||I.r<=0))err('Radius must be greater than 0 ft.');
+  if(fd!=='m'&&(bad(I.m)||I.m<=0))err('Clearance M must be greater than 0 ft.');
+  if(failed())return R;
+  if(fd!=='m'&&I.mref==='edge'){const hw=edgeStep(I,null,S,err);if(isNaN(hw))return R;
+    S.push({name:'Clearance to inside-lane center',eq:'M = M_edge + (lane width)/2',sub:`M = ${f(I.m)} + ${f(I.lw)}/2 = ${f(I.m+hw)} ft`,src:'Lane center is half a lane width from the inside edge'});I={...I,m:I.m+hw}}
+  let rv;
+  if(fd!=='r'){rv=I.r-I.off;if(rv<=0){err('The lane offset is not smaller than the radius, so R_v would be zero or negative.');return R}
+    S.push({name:'Radius to inside-lane center',eq:'R_v = R − offset',sub:`R_v = ${f(I.r)} − ${f(I.off)} = ${f(rv)} ft`,src:SRC.ms})}
+  if(fd==='s'){
+    if(I.m>=2*rv){err('Clearance M is at least the diameter of the curve, so the sight line is never blocked on this curve.');return R}
+    if(I.m>rv)warn('M is larger than R_v, which means a sight line wrapping more than a quarter circle. Check the inputs.');
+    const s=2*rv*Math.acos((rv-I.m)/rv);
+    S.push({name:'Longest sight distance',eq:'SSD = (πR_v/90) · cos⁻¹[(R_v − M) / R_v]',sub:`SSD = (π × ${f(rv)}/90) × cos⁻¹[(${f(rv)} − ${f(I.m)}) / ${f(rv)}] = ${f(s)} ft`,src:SRC.smax});
+    const V=vFromSSD(s,I,S,err,warn);R.tiles=[[f(s,1)+' ft','Longest sight distance'],[f(V,2)+' mi/h','Highest safe speed']];return R}
+  const ssd=ssdCalc({mode:I.smode,ssd:I.ssd,v:I.v,tr:I.tr,brk:I.brk,a:I.a,bf:I.bf,g:I.g},S,err,warn);
+  if(isNaN(ssd))return R;
+  if(fd==='m'){if(ssd>=Math.PI*rv){err(`SSD is longer than half the circle of radius ${f(rv)} ft, beyond the range of the offset equation.`);return R}
+    const ms=rv*(1-Math.cos(ssd/(2*rv)));
+    S.push({name:'Required clearance',eq:'M_s = R_v[1 − cos(90·SSD / (πR_v))]',sub:`M_s = ${f(rv)} × [1 − cos(90 × ${f(ssd)} / (π × ${f(rv)}))] = ${f(ms)} ft`,src:SRC.ms});
+    const hw=edgeStep(I,ms,S,err);if(isNaN(hw))return R;
+    R.tiles=[[f(ssd,1)+' ft','Stopping sight distance'],[f(ms-hw,2)+' ft','Clearance needed'+(hw?' from shoulder edge':' M_s')]];return R}
+  // find radius
+  if(I.m>=ssd/Math.PI){err(`A clearance of ${f(I.m)} ft is at least SSD/π = ${f(ssd/Math.PI)} ft, outside the range where the offset equation gives one radius. Check M and the SSD.`);return R}
+  const Fm=x=>x*(1-Math.cos(ssd/(2*x)))-I.m;let a=ssd/Math.PI,b=1e9;for(let j=0;j<200;j++){const m=(a+b)/2;if(Fm(m)>0)a=m;else b=m}
+  const rvs=(a+b)/2,r=rvs+I.off;
+  S.push({name:'Inside-lane radius by trial',eq:'Solve M = R_v[1 − cos(90·SSD / (πR_v))] for R_v',sub:`${f(I.m)} = R_v[1 − cos(90 × ${f(ssd)} / (πR_v))] → R_v = ${f(rvs)} ft`,src:SRC.ms});
+  S.push({name:'Curve radius',eq:'R = R_v + offset',sub:`R = ${f(rvs)} + ${f(I.off)} = ${f(r)} ft`,src:SRC.ms});
+  R.tiles=[[f(ssd,1)+' ft','Stopping sight distance'],[f(r,1)+' ft','Minimum radius R'],[f(rvs,1)+' ft','Inside-lane radius R_v']];
+  return R;
+}
+
+/* ---- V mode: design (also used by solver modes with noSSD) ---- */
+function calcV(I){
+  const{R,S,err,warn,ok,failed}=box();
+  const{g1,g2}=I;
+  if(bad(g1)||bad(g2)){err('Enter both grades in percent.');return R}
+  if(Math.abs(g1-g2)<1e-12){err('The two grades are equal, so there is no change in grade and no vertical curve is needed.');return R}
+  if(Math.abs(g1)>15||Math.abs(g2)>15)warn('A grade steeper than 15% is unusual for a highway. Check that grades are in percent (enter 3 for 3%).');
+  const A=Math.abs(g1-g2),crest=g1>g2;Object.assign(R,{crest,A});
+  if(!I.quiet)S.push({name:'Grade difference and curve type',eq:'A = |G₁ − G₂| ; crest if G₁ > G₂, sag if G₁ < G₂',sub:`A = |${f(g1)} − ${pn(g2)}| = ${f(A)}% → ${crest?'crest':'sag'} curve`,src:SRC.A});
+  let L;
+  if(I.noSSD){L=I.L}
+  else{
+    const ssd=ssdCalc({mode:I.smode,ssd:I.ssd,v:I.v,tr:I.tr,brk:I.brk,a:I.a,bf:I.bf,g:I.g},S,err,warn);
+    if(isNaN(ssd))return R;R.ssd=ssd;
+    const Lm=minLength(I,A,crest,ssd,S,err);if(!Lm||typeof Lm!=='object')return R;
+    R.Lmin=Lm.L;R.form=Lm.form;
+    S.push({name:'K-value of minimum curve',eq:'K = L_m / A',sub:`K = ${f(R.Lmin)} / ${f(A)} = ${f(R.Lmin/A)} ft per %`,src:SRC.K});
+    if(I.lmode==='given'||I.lmode==='k'){
+      if(I.lmode==='k'){if(bad(I.K)||I.K<=0){err('K must be greater than 0.');return R}L=I.K*A;S.push({name:'Length from K',eq:'L = K · A',sub:`L = ${f(I.K)} × ${f(A)} = ${f(L)} ft`,src:SRC.K})}
+      else{if(bad(I.L)||I.L<=0){err('Curve length must be greater than 0 ft.');return R}L=I.L}
+      R.lok=L>=R.Lmin-1e-9;
+      S.push({name:'Length check',eq:'L ≥ L_m ?',sub:`${f(L)} ft ${R.lok?'≥':'<'} ${f(R.Lmin)} ft → ${R.lok?'meets':'does NOT meet'} SSD`,src:SRC[crest?'crest':'sag']});
+      if(!R.lok)warn(`The length of ${f(L)} ft is shorter than the ${f(R.Lmin)} ft needed for ${f(ssd)} ft of stopping sight distance.`)}
+    else{if(R.Lmin<=0){err('With this SSD the minimum length is zero, so there is no curve to locate. Enter a design length instead.');return R}L=R.Lmin}
+  }
+  if(bad(L)||L<=0){err('Curve length must be greater than 0 ft.');return R}
+  R.L=L;R.K=L/A;
+  const s0=parseSta(I.sta),an=I.anchor.toUpperCase();
+  R.tiles=[[(crest?'Crest':'Sag'),'Curve type, A = '+f(A)+'%']];
+  if(R.ssd!==undefined)R.tiles.push([f(R.ssd,1)+' ft','Stopping sight distance S'],[f(R.Lmin,1)+' ft','Minimum length L_m ('+R.form+')']);
+  R.tiles.push([f(L,1)+' ft','Curve length L',R.lok===undefined?'':R.lok?'pass':'fail'],[f(R.K,1),'K = L / A']);
+  if(blank(I.sta))return R;
+  if(isNaN(s0)){err(`${an} station must look like 110+00 or 11000 (the part after + must be under 100).`);return R}
+  if(bad(I.elev)){err(`Enter the ${an} elevation.`);return R}
+  const b=g1/100,a=(g2-g1)/100/(2*L);let pvc,ec,pvi,ei;
+  if(I.anchor==='pvi'){pvi=s0;ei=I.elev;pvc=pvi-L/2;ec=ei-b*L/2;
+    S.push({name:'PVC station and elevation',eq:'PVC = PVI − L/2 ;  elev = PVI elev − G₁(L/2)',sub:`PVC = ${sta(pvi)} − ${f(L/2)} = ${sta(pvc)} ;  elev = ${f(ei)} − ${pn(b)} × ${f(L/2)} = ${f(ec)} ft`,src:SRC.par})}
+  else{pvc=s0;ec=I.elev;pvi=pvc+L/2;ei=ec+b*L/2;
+    S.push({name:'PVI station and elevation',eq:'PVI = PVC + L/2 ;  elev = PVC elev + G₁(L/2)',sub:`PVI = ${sta(pvc)} + ${f(L/2)} = ${sta(pvi)} ;  elev = ${f(ec)} + ${pn(b)} × ${f(L/2)} = ${f(ei)} ft`,src:SRC.par})}
+  const pvt=pvc+L,et=ei+g2/100*L/2;
+  S.push({name:'PVT station and elevation',eq:'PVT = PVC + L ;  elev = PVI elev + G₂(L/2)',sub:`PVT = ${sta(pvc)} + ${f(L)} = ${sta(pvt)} ;  elev = ${f(ei)} + ${pn(g2/100)} × ${f(L/2)} = ${f(et)} ft`,src:SRC.par});
+  S.push({name:'Curve equation',eq:'y = ax² + bx + c ;  a = (G₂ − G₁)/(2L), b = G₁, c = PVC elev (x in ft from PVC)',sub:`a = [${f(g2/100)} − ${pn(b)}] / (2 × ${f(L)}) = ${sig(a)} ;  b = ${f(b)} ;  c = ${f(ec)}`,src:SRC.par});
+  const Ym=A*L/800;
+  S.push({name:'Offset at mid-curve',eq:'Y_m = A·L / 800',sub:`Y_m = ${f(A)} × ${f(L)} / 800 = ${f(Ym)} ft`,src:SRC.off});
+  Object.assign(R,{a,b,pvc,ec,pvi,ei,pvt,et,Ym});
+  R.tiles.push([sta(pvc),'PVC · elev '+f(ec,2)+' ft'],[sta(pvt),'PVT · elev '+f(et,2)+' ft']);
+  const xs=-b/(2*a);
+  if(xs>0&&xs<L){const y=a*xs*xs+b*xs+ec;R.hl={x:xs,s:pvc+xs,y};
+    S.push({name:`${crest?'High':'Low'} point`,eq:'x = −b / (2a) ;  y = ax² + bx + c',sub:`x = −${pn(b)} / [2 × (${sig(a)})] = ${f(xs)} ft → station ${sta(pvc+xs)} ;  y = ${f(y)} ft`,src:SRC.hl});
+    R.tiles.push([sta(pvc+xs),(crest?'High':'Low')+' point · elev '+f(y,2)+' ft'])}
+  else{S.push({name:`${crest?'High':'Low'} point`,eq:'x = −b / (2a), valid only if 0 < x < L',sub:`x = ${f(xs)} ft is not between 0 and L = ${f(L)} ft (the grades do not change sign), so there is no turning point on the curve. The ${crest?'highest':'lowest'} point is at the ${(crest?ec>=et:ec<=et)?'PVC':'PVT'} (${f(crest?Math.max(ec,et):Math.min(ec,et))} ft).`,src:SRC.hl})}
+  if(!blank(I.q)){
+    const q=parseSta(I.q);
+    if(isNaN(q))err('The station to look up must look like 111+00 or 11100.');
+    else if(q<pvc-1e-6||q>pvt+1e-6)err(`Station ${sta(q)} is outside the curve (PVC ${sta(pvc)} to PVT ${sta(pvt)}). The curve equation only applies between them; outside, use the tangent grade.`);
+    else{const x=q-pvc,y=a*x*x+b*x+ec,Y=A*x*x/(200*L);R.q={s:q,x,y};
+      S.push({name:`Elevation at ${sta(q)}`,eq:'x = station − PVC ;  y = ax² + bx + c',sub:`x = ${f(x)} ft ;  y = (${sig(a)}) × ${f(x)}² + ${pn(b)} × ${f(x)} + ${f(ec)} = ${f(y)} ft`,src:SRC.par});
+      S.push({name:'Check with tangent offset',eq:'Y = A·x² / (200L) ;  y = (PVC elev + G₁x) ∓ Y',sub:`Y = ${f(A)} × ${f(x)}² / (200 × ${f(L)}) = ${f(Y)} ft ;  y = ${f(ec+b*x)} ${crest?'−':'+'} ${f(Y)} = ${f(ec+b*x+(crest?-Y:Y))} ft`,src:SRC.off});
+      R.tiles.push([f(y,2)+' ft','Elevation at '+sta(q)])}
+  }
+  if(!blank(I.qe)){
+    const ye=Number(I.qe);
+    if(bad(ye))err('The elevation to look up must be a number.');
+    else{const D=b*b-4*a*(ec-ye),xs2=D<0?[]:[(-b-Math.sqrt(D))/(2*a),(-b+Math.sqrt(D))/(2*a)].filter(x=>x>=-1e-6&&x<=L+1e-6).sort((p,q)=>p-q);
+      if(!xs2.length){const ys=[ec,et];if(R.hl)ys.push(R.hl.y);err(`The curve never reaches elevation ${f(ye)} ft between the PVC and PVT (it runs from ${f(Math.min(...ys))} to ${f(Math.max(...ys))} ft).`)}
+      else{R.qe={y:ye,s:xs2.map(x=>pvc+x)};
+        S.push({name:`Station at elevation ${f(ye)} ft`,eq:'ax² + bx + (c − y) = 0 → x = [−b ± √(b² − 4a(c − y))] / (2a)',sub:`x = [−${pn(b)} ± √(${f(b)}² − 4 × (${sig(a)}) × (${f(ec)} − ${f(ye)}))] / [2 × (${sig(a)})] → ${xs2.map(x=>f(x)+' ft (station '+sta(pvc+x)+')').join(' and ')}`,src:SRC.par});
+        R.tiles.push([R.qe.s.map(sta).join(' & '),'Station(s) at elev '+f(ye,2)+' ft'])}}
+  }
+  return R;
+}
+function minLength(I,A,crest,ssd,S,err){
+  if(crest){
+    if(bad(I.h1)||bad(I.h2)||I.h1<=0||I.h2<0){err('Eye height must be above 0 ft and object height 0 ft or more.');return NaN}
+    const cst=200*(Math.sqrt(I.h1)+Math.sqrt(I.h2))**2,cS=`200(√${f(I.h1)} + √${f(I.h2)})² = ${f(cst)}`,a=A*ssd*ssd/cst;
+    if(a>=ssd){S.push({name:'Minimum crest length (try S < L)',eq:'L_m = A·S² / [200(√H₁ + √H₂)²]',sub:`${cS};  L_m = ${f(A)} × ${f(ssd)}² / ${f(cst)} = ${f(a)} ft  ≥ S, so S < L holds`,src:SRC.crest});return{L:a,form:'S < L'}}
+    const b=2*ssd-cst/A;
+    S.push({name:'Minimum crest length (S < L fails)',eq:'L_m = A·S² / [200(√H₁ + √H₂)²]',sub:`${cS};  L_m = ${f(A)} × ${f(ssd)}² / ${f(cst)} = ${f(a)} ft  < S = ${f(ssd)} ft, so use S > L`,src:SRC.crest});
+    S.push({name:'Minimum crest length (S > L)',eq:'L_m = 2S − 200(√H₁ + √H₂)² / A',sub:`L_m = 2 × ${f(ssd)} − ${f(cst)} / ${f(A)} = ${f(b)} ft${b<=0?' → no minimum (any length gives this sight distance)':''}`,src:SRC.crest});
+    return{L:Math.max(0,b),form:'S > L'}}
+  if(bad(I.hh)||bad(I.beta)||I.hh<0||I.beta<0||I.beta>=10){err('Headlight height must be 0 ft or more and the headlight angle between 0° and 10°.');return NaN}
+  const tb=Math.tan(I.beta/R2D),ca=200*(I.hh+ssd*tb),a=A*ssd*ssd/ca;
+  if(a>=ssd){S.push({name:'Minimum sag length (try S < L)',eq:'L_m = A·S² / [200(H + S tan β)]',sub:`200(${f(I.hh)} + ${f(ssd)} × tan ${f(I.beta)}°) = ${f(ca)};  L_m = ${f(A)} × ${f(ssd)}² / ${f(ca)} = ${f(a)} ft  ≥ S, so S < L holds`,src:SRC.sag});return{L:a,form:'S < L'}}
+  const b=2*ssd-ca/A;
+  S.push({name:'Minimum sag length (S < L fails)',eq:'L_m = A·S² / [200(H + S tan β)]',sub:`L_m = ${f(A)} × ${f(ssd)}² / ${f(ca)} = ${f(a)} ft  < S = ${f(ssd)} ft, so use S > L`,src:SRC.sag});
+  S.push({name:'Minimum sag length (S > L)',eq:'L_m = 2S − 200(H + S tan β) / A',sub:`L_m = 2 × ${f(ssd)} − ${f(ca)} / ${f(A)} = ${f(b)} ft${b<=0?' → no minimum (any length gives this sight distance)':''}`,src:SRC.sag});
+  return{L:Math.max(0,b),form:'S > L'};
+}
+function gradesOK(I,err,S){
+  if(bad(I.g1)||bad(I.g2)){err('Enter both grades in percent.');return null}
+  if(Math.abs(I.g1-I.g2)<1e-12){err('The two grades are equal, so there is no change in grade and no vertical curve is needed.');return null}
+  const A=Math.abs(I.g1-I.g2),crest=I.g1>I.g2;
+  S.push({name:'Grade difference and curve type',eq:'A = |G₁ − G₂| ; crest if G₁ > G₂, sag if G₁ < G₂',sub:`A = |${f(I.g1)} − ${pn(I.g2)}| = ${f(A)}% → ${crest?'crest':'sag'} curve`,src:SRC.A});
+  return{A,crest};
+}
+function merge(pre,post){post.S.unshift(...pre.S);post.M.unshift(...pre.M);return post}
+
+/* ---- V mode: length through a point ---- */
+function calcPoint(I){
+  const P=box();const{S,err}=P;
+  const gr=gradesOK(I,err,S);if(!gr)return P.R;
+  const si=parseSta(I.sta),sp=parseSta(I.ps);
+  if(isNaN(si))err('PVI station must look like 110+00 or 11000.');
+  if(bad(I.elev))err('Enter the PVI elevation.');
+  if(isNaN(sp))err('Point station must look like 109+00 or 10900.');
+  if(bad(I.pe))err('Enter the elevation the curve must pass through.');
+  if(P.failed())return P.R;
+  const{A,crest}=gr,b=I.g1/100,d=sp-si,yt=I.elev+b*d,dy=I.pe-yt,Y=Math.abs(dy);
+  S.push({name:'Initial-tangent elevation at the point',eq:'y_t = PVI elev + G₁ × (station − PVI)',sub:`y_t = ${f(I.elev)} + ${pn(b)} × ${pn(d)} = ${f(yt)} ft`,src:SRC.off});
+  if(Y<1e-9||(crest&&dy>0)||(!crest&&dy<0)){err(`On a ${crest?'crest':'sag'} curve the curve lies ${crest?'below':'above'} the tangent lines, so the point must be ${crest?'below':'above'} the initial-tangent elevation of ${f(yt)} ft. A point at ${f(I.pe)} ft cannot be on this curve.`);return P.R}
+  S.push({name:'Offset the curve must have there',eq:'Y = |y_t − y_point|',sub:`Y = |${f(yt)} − ${f(I.pe)}| = ${f(Y)} ft`,src:SRC.off});
+  const qa=A/4,qb=A*d-200*Y,qc=A*d*d,D=qb*qb-4*qa*qc;
+  const roots=D<0?[]:[(-qb-Math.sqrt(D))/(2*qa),(-qb+Math.sqrt(D))/(2*qa)];
+  const okL=[...new Set(roots.map(x=>+x.toFixed(9)))].filter(L=>L>1e-9&&Math.abs(d)<=L/2+1e-6).sort((x,y)=>x-y);
+  S.push({name:'Solve for L',eq:'Y = A·x²/(200L), x = L/2 + (station − PVI) → (A/4)L² + (A·d − 200Y)L + A·d² = 0',sub:`d = ${f(d)} ft: ${f(qa)}L² + ${pn(qb)}L + ${f(qc)} = 0 → L = ${roots.length?roots.map(x=>f(x)).join(' or '):'no real root'} ft${okL.length?'; keep L ≥ 2|d| = '+f(2*Math.abs(d))+' ft so the point is on the curve':''}`,src:SRC.off});
+  if(!okL.length){err(D<0?`No curve length puts this point on the curve: at ${f(Math.abs(d))} ft from the PVI, no curve with these grades is ${f(Y)} ft away from the tangent. Check the station, elevation and grades.`:`No curve length puts this point on the curve (the point must lie between the PVC and PVT, so L must be at least ${f(2*Math.abs(d))} ft). Check the station, elevation and grades.`);return P.R}
+  if(okL.length>1)P.warn(`Two lengths fit: ${okL.map(x=>f(x)).join(' ft and ')} ft. Results use the shorter one; check which the problem needs.`);
+  const L=okL[0];
+  const R=calcV({g1:I.g1,g2:I.g2,noSSD:true,quiet:true,L,anchor:'pvi',sta:I.sta,elev:I.elev,q:I.ps,qe:''});
+  return merge(P,R);
+}
+
+/* ---- V mode: length from high/low point station ---- */
+function calcHL(I){
+  const P=box();const{S,err}=P;
+  const gr=gradesOK(I,err,S);if(!gr)return P.R;
+  if(I.g1*I.g2>=0){err(`A ${gr.crest?'high':'low'} point inside the curve needs grades of opposite sign (one up, one down). With G₁ = ${f(I.g1)}% and G₂ = ${f(I.g2)}% the ${gr.crest?'highest':'lowest'} point is at an end of the curve, so its station cannot set the length.`);return P.R}
+  const s0=parseSta(I.sta),sh=parseSta(I.hs),an=I.anchor.toUpperCase();
+  if(isNaN(s0))err(`${an} station must look like 110+00 or 11000.`);
+  if(bad(I.elev))err(`Enter the ${an} elevation.`);
+  if(isNaN(sh))err('High/low point station must look like 110+50 or 11050.');
+  if(P.failed())return P.R;
+  const r1=I.g1/(I.g1-I.g2);let L;
+  S.push({name:'Distance from PVC to turning point',eq:'x = −b/(2a) = G₁L / (G₁ − G₂)',sub:`x = ${f(I.g1)}L / (${f(I.g1)} − ${pn(I.g2)}) = ${f(r1)}L`,src:SRC.hl});
+  if(I.anchor==='pvc'){const x=sh-s0;if(x<=0){err('The high/low point must be after the PVC.');return P.R}
+    L=x/r1;S.push({name:'Curve length',eq:'L = x (G₁ − G₂) / G₁',sub:`x = ${sta(sh)} − ${sta(s0)} = ${f(x)} ft ;  L = ${f(x)} / ${f(r1)} = ${f(L)} ft`,src:SRC.hl})}
+  else{const dd=sh-s0,den=r1-0.5;
+    if(Math.abs(den)<1e-12){if(Math.abs(dd)<1e-6)err('With equal and opposite grades the turning point is always at the PVI station, so any length works. The problem needs another condition.');else err('With equal and opposite grades the turning point is always at the PVI station, so it cannot be at '+sta(sh)+'.');return P.R}
+    L=dd/den;
+    S.push({name:'Curve length',eq:'x = L/2 + (station − PVI) → L = (station − PVI) / [G₁/(G₁ − G₂) − 1/2]',sub:`L = ${pn(dd)} / (${f(r1)} − 0.5) = ${f(L)} ft`,src:SRC.hl});
+    if(L<=0){err(`With these grades the ${gr.crest?'high':'low'} point falls on the ${den>0?'far':'near'} side of the PVI (the side with the flatter grade), so it cannot be at ${sta(sh)}.`);return P.R}}
+  const R=calcV({g1:I.g1,g2:I.g2,noSSD:true,quiet:true,L,anchor:I.anchor,sta:I.sta,elev:I.elev,q:'',qe:''});
+  return merge(P,R);
+}
+
+/* ---- V mode: design speed of an existing curve ---- */
+function calcVSpeed(I){
+  const{R,S,err,warn,failed}=box();
+  const gr=gradesOK(I,err,S);if(!gr)return R;
+  if(bad(I.L)||I.L<=0){err('Curve length must be greater than 0 ft.');return R}
+  const{A,crest}=gr,L=I.L;let s;
+  if(crest){
+    if(bad(I.h1)||bad(I.h2)||I.h1<=0||I.h2<0){err('Eye height must be above 0 ft and object height 0 ft or more.');return R}
+    const c=200*(Math.sqrt(I.h1)+Math.sqrt(I.h2))**2,s1=Math.sqrt(L*c/A);
+    if(s1<=L){s=s1;S.push({name:'Sight distance (try S < L)',eq:'L = A·S² / [200(√H₁ + √H₂)²] → S = √[L · 200(√H₁ + √H₂)² / A]',sub:`200(√${f(I.h1)} + √${f(I.h2)})² = ${f(c)} ;  S = √(${f(L)} × ${f(c)} / ${f(A)}) = ${f(s)} ft ≤ L, so S < L holds`,src:SRC.crest})}
+    else{s=(L+c/A)/2;S.push({name:'Sight distance (S < L fails)',eq:'S = √[L · 200(√H₁ + √H₂)² / A]',sub:`S = ${f(s1)} ft > L, so use S > L`,src:SRC.crest});
+      S.push({name:'Sight distance (S > L)',eq:'L = 2S − 200(√H₁ + √H₂)²/A → S = [L + 200(√H₁ + √H₂)²/A] / 2',sub:`S = (${f(L)} + ${f(c)}/${f(A)}) / 2 = ${f(s)} ft`,src:SRC.crest})}}
+  else{
+    if(bad(I.hh)||bad(I.beta)||I.hh<0||I.beta<0||I.beta>=10){err('Headlight height must be 0 ft or more and the headlight angle between 0° and 10°.');return R}
+    const tb=Math.tan(I.beta/R2D),p=200*L*tb,s1=(p+Math.sqrt(p*p+800*A*I.hh*L))/(2*A);
+    if(s1<=L){s=s1;S.push({name:'Sight distance (try S < L)',eq:'L = A·S²/[200(H + S tan β)] → A·S² − 200L tan β · S − 200HL = 0',sub:`${f(A)}S² − ${f(p)}S − ${f(200*I.hh*L)} = 0 → S = ${f(s)} ft ≤ L, so S < L holds`,src:SRC.sag})}
+    else{const dn=2*A-200*tb;
+      S.push({name:'Sight distance (S < L fails)',eq:'A·S² − 200L tan β · S − 200HL = 0',sub:`S = ${f(s1)} ft > L, so use S > L`,src:SRC.sag});
+      if(dn<=0){err(`For S > L the sag equation needs A > 100 tan β = ${f(100*tb)}%. With A = ${f(A)}% headlight sight distance is not limited by this curve.`);return R}
+      s=(L*A+200*I.hh)/dn;S.push({name:'Sight distance (S > L)',eq:'L = 2S − 200(H + S tan β)/A → S = (LA + 200H) / (2A − 200 tan β)',sub:`S = (${f(L)} × ${f(A)} + 200 × ${f(I.hh)}) / (2 × ${f(A)} − 200 × tan ${f(I.beta)}°) = ${f(s)} ft`,src:SRC.sag})}}
+  const V=vFromSSD(s,I,S,err,warn);
+  R.tiles=[[(crest?'Crest':'Sag'),'Curve type, A = '+f(A)+'%'],[f(s,1)+' ft','Sight distance the curve provides'],[f(V,2)+' mi/h','Highest design speed'],[f(L/A,1),'K = L / A']];
+  return R;
+}
+/*CALC-END*/
+
+/* ---------- form builder ---------- */
+const $=id=>document.getElementById(id),val=id=>$(id)?$(id).value:'',num=id=>{const v=val(id).trim();return v===''?NaN:Number(v)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STA=[['pi','Known station: PI'],['pc','Known station: PC'],['pt','Known station: PT']];
+const KN=[['r','Centerline radius R (ft)'],['d','Degree of curve D (°)'],['delta','Deflection angle Δ (°)'],['t','Tangent length T (ft)'],['l','Curve length L (ft)'],['m','Middle ordinate M (ft)'],['e','External distance E (ft)'],['lc','Long chord LC (ft)']];
+const BRK=[['a','Braking: deceleration rate a (AASHTO)'],['f','Braking: friction factor f']];
+const and=(a,b)=>b?a+';'+b:a;
+function ssdGroup(o){const p=o.ssd;return{wrap:o.when,items:[
+  o.noV?null:{id:p+'-v',l:'Speed, V',h:'mi/h',v:o.v||60,when:o.vWhen},
+  {id:p+'-tr',l:'Perception–reaction time, t<sub>r</sub>',h:'s',v:2.5,when:o.trWhen},
+  {sel:p+'-brk',opts:BRK},
+  {id:p+'-a',l:'Deceleration, a',h:'ft/s² (AASHTO uses 11.2)',v:11.2,when:and(p+'-brk:a',o.bWhen)},
+  {id:p+'-bf',l:'Braking friction, f',h:'decimal',v:0.35,when:and(p+'-brk:f',o.bWhen)},
+  {id:p+'-g',l:'Grade, G',h:o.gHint||'percent; downgrade negative',v:0,when:o.gWhen}].filter(Boolean)}}
+function sightLine(p){return[
+  {id:p+'-h1',l:'Driver eye height, H<sub>1</sub>',h:'ft (AASHTO 3.5)',v:3.5,when:'crest:'+p},
+  {id:p+'-h2',l:'Object height, H<sub>2</sub>',h:'ft (AASHTO 2.0)',v:2,when:'crest:'+p},
+  {id:p+'-hh',l:'Headlight height, H',h:'ft (AASHTO 2.0)',v:2,when:'sag:'+p},
+  {id:p+'-beta',l:'Headlight upward angle, β',h:'degrees (AASHTO 1)',v:1,when:'sag:'+p}]}
+const grades=(p,a,b)=>[{id:p+'-g1',l:'Initial grade, G<sub>1</sub>',h:'percent; uphill +, downhill −',v:a},{id:p+'-g2',l:'Final grade, G<sub>2</sub>',h:'percent',v:b}];
+
+const HSPEC=[
+ {sel:'h-mode',label:'What do you need to find?',cls:'modepick',opts:[['design','Design a curve: minimum radius, elements, stations, sight check'],['geom','Curve elements from any two known values (R, D, Δ, T, L, M, E, LC)'],['speed','Solve for speed, radius, superelevation or side friction'],['sight','Sight clearance: solve for clearance, sight distance and speed, or radius'],['ssd','Stopping sight distance: solve for any variable']]},
+ {g:'Design speed and cross slope',when:'h-mode:design',items:[
+   {id:'h-v',l:'Design speed, V',h:'mi/h',v:45},{id:'h-e',l:'Superelevation, e',h:'percent (6 for 6%)',v:6},{id:'h-f',l:'Side-friction factor, f<sub>s</sub>',h:'decimal, from your course table',v:0.14}]},
+ {g:'Curve',when:'h-mode:design',items:[
+   {sel:'h-rmode',def:'min',opts:[['min','Use the minimum radius (R_v from the formula)'],['rv','I know R_v, radius to inside-lane center (e.g. Table 3.5)'],['r','I know the centerline radius R'],['d','I know the degree of curve D']]},
+   {id:'h-rv',l:'Inside-lane radius, R<sub>v</sub>',h:'ft, to center of inside lane',v:1340,when:'h-rmode:rv'},
+   {id:'h-r',l:'Centerline radius, R',h:'ft, to roadway centerline',v:750,when:'h-rmode:r'},
+   {id:'h-off',l:'Inside-lane center to roadway centerline',h:'ft; R = R_v + this (6 for two 12-ft lanes, 18 for four)',v:6},
+   {id:'h-d',l:'Degree of curve, D',h:'degrees per 100 ft of arc',v:9,when:'h-rmode:d'},
+   {id:'h-delta',l:'Deflection angle, Δ',h:'degrees (decimal, e.g. 35.5)',v:35},
+   {sel:'h-st',opts:STA},{id:'h-sv',l:'Station',h:'e.g. 125+00 or 12500; blank to skip',v:'125+00',t:'text'}]},
+ {g:'Sight distance check',when:'h-mode:design',items:[
+   {sel:'h-smode',opts:[['calc','Compute SSD from the design speed'],['given','I know the SSD']]},
+   {ssd:'h',noV:true,when:'h-smode:calc'},
+   {id:'h-ssd',l:'Stopping sight distance',h:'ft',v:360,when:'h-smode:given'},
+   {sel:'h-mref',opts:[['center','Measure clearance from inside-lane center'],['edge','Measure clearance from inside edge of lane (shoulder edge)']]},{id:'h-lw',l:'Lane width',h:'ft',v:12,when:'h-mref:edge'},
+   {id:'h-mav',l:'Available sight clearance, M',h:'ft to obstruction, from the point chosen above (optional)',v:30}]},
+ {g:'Two known values',when:'h-mode:geom',items:[
+   {sel:'g-k1t',opts:KN,def:'r'},{id:'g-k1',l:'First value',h:'ft, or degrees for Δ and D',v:1000},
+   {sel:'g-k2t',opts:KN,def:'delta'},{id:'g-k2',l:'Second value',h:'ft, or degrees for Δ and D',v:60}]},
+ {g:'Stationing (optional)',when:'h-mode:geom',items:[{sel:'g-st',opts:STA},{id:'g-sv',l:'Station',h:'e.g. 100+00; blank to skip',v:'100+00',t:'text'}]},
+ {g:'R = V² / [g(f + e)]',when:'h-mode:speed',items:[
+   {sel:'sp-find',label:'Find',opts:[['v','Maximum speed V'],['r','Minimum radius R_v'],['e','Superelevation e needed'],['f','Side friction f needed']]},
+   {id:'sp-v',l:'Speed, V',h:'mi/h',v:50,when:'sp-find:r,e,f'},
+   {id:'sp-r',l:'Radius, R<sub>v</sub>',h:'ft, to inside-lane center',v:800,when:'sp-find:v,e,f'},
+   {id:'sp-e',l:'Superelevation, e',h:'percent',v:6,when:'sp-find:v,r,f'},
+   {id:'sp-f',l:'Side friction, f',h:'decimal',v:0.14,when:'sp-find:v,r,e'}]},
+ {g:'Sight clearance on a curve',when:'h-mode:sight',items:[
+   {sel:'si-find',label:'Find',opts:[['m','Clearance needed M_s'],['s','Longest sight distance and highest safe speed'],['r','Smallest radius that gives enough clearance']]},
+   {id:'si-r',l:'Curve radius, R',h:'ft, to roadway centerline',v:1000,when:'si-find:m,s'},
+   {id:'si-off',l:'Centerline to inside-lane center',h:'ft (6 for a 12-ft lane; 0 if R is to the lane)',v:6},
+   {sel:'si-mref',opts:[['center','Measure clearance from inside-lane center'],['edge','Measure clearance from inside edge of lane (shoulder edge)']]},{id:'si-lw',l:'Lane width',h:'ft',v:12,when:'si-mref:edge'},
+   {id:'si-m',l:'Clearance, M',h:'ft to obstruction, from the point chosen above',v:30,when:'si-find:s,r'},
+   {sel:'si-smode',opts:[['calc','Compute SSD from speed'],['given','I know the SSD']],when:'si-find:m,r'},
+   {id:'si-ssd',l:'Stopping sight distance',h:'ft',v:500,when:'si-find:m,r;si-smode:given'},
+   {ssd:'si',when:'si-find:s|si-smode:calc',vWhen:'si-find:m,r'}]},
+ {g:'SSD = V₁t_r + V₁²/[2g(a/g ± G)]',when:'h-mode:ssd',items:[
+   {sel:'hs-find',label:'Find',opts:[['ssd','Stopping sight distance'],['v','Speed V'],['tr','Perception–reaction time t_r'],['g','Grade G'],['brk','Deceleration a or friction f']]},
+   {ssd:'hs',vWhen:'hs-find:ssd,tr,g,brk',trWhen:'hs-find:ssd,v,g,brk',gWhen:'hs-find:ssd,v,tr,brk',bWhen:'hs-find:ssd,v,tr,g'},
+   {id:'hs-ssd',l:'Stopping sight distance',h:'ft',v:570,when:'hs-find:v,tr,g,brk'}]}
+];
+const VSPEC=[
+ {sel:'v-mode',label:'What do you need to find?',cls:'modepick',opts:[['design','Design a curve: minimum length for SSD, stations, elevations, high/low point'],['point','Curve length that passes through a given point'],['hl','Curve length that puts the high/low point at a given station'],['speed','Design speed an existing curve allows'],['ssd','Stopping sight distance: solve for any variable']]},
+ {g:'Grades',when:'v-mode:design',items:grades('v',3,-2)},
+ {g:'Stopping sight distance',when:'v-mode:design',items:[
+   {sel:'v-smode',opts:[['calc','Compute SSD from design speed'],['given','I know the SSD']]},
+   {ssd:'v',when:'v-smode:calc',gHint:'percent; 0 for level'},
+   {id:'v-ssd',l:'Stopping sight distance, S',h:'ft',v:570,when:'v-smode:given'}]},
+ {g:'Sight-line assumptions',when:'v-mode:design',items:sightLine('v')},
+ {g:'Curve length and location',when:'v-mode:design',items:[
+   {sel:'v-lmode',opts:[['min','Use the minimum length for SSD'],['given','I will enter the curve length'],['k','Length from a K-value']]},
+   {id:'v-L',l:'Curve length, L',h:'ft (horizontal)',v:800,when:'v-lmode:given'},
+   {id:'v-K',l:'K-value',h:'ft per % of A',v:151,when:'v-lmode:k'},
+   {sel:'v-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation']]},
+   {id:'v-sta',l:'Station of that point',h:'e.g. 110+00 or 11000',v:'110+00',t:'text'},
+   {id:'v-elev',l:'Elevation of that point',h:'ft',v:550},
+   {id:'v-q',l:'Find elevation at station',h:'optional',v:'111+00',t:'text'},
+   {id:'v-qe',l:'Find station at elevation',h:'ft, optional',v:'',t:'text'}]},
+ {g:'Grades',when:'v-mode:point',items:grades('p',3,-2)},
+ {g:'PVI and the point',when:'v-mode:point',items:[
+   {id:'p-sta',l:'PVI station',h:'e.g. 110+00',v:'110+00',t:'text'},{id:'p-elev',l:'PVI elevation',h:'ft',v:550},
+   {id:'p-ps',l:'Point station',h:'e.g. 109+00',v:'109+00',t:'text'},{id:'p-pe',l:'Point elevation',h:'ft (the curve must pass through it)',v:545.5}]},
+ {g:'Grades',when:'v-mode:hl',items:grades('l',3,-2)},
+ {g:'Known point and the high/low point',when:'v-mode:hl',items:[
+   {sel:'l-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation']]},
+   {id:'l-sta',l:'Station of that point',h:'e.g. 110+00',v:'110+00',t:'text'},{id:'l-elev',l:'Elevation of that point',h:'ft',v:550},
+   {id:'l-hs',l:'High/low point station',h:'where it must be',v:'110+50',t:'text'}]},
+ {g:'Existing curve',when:'v-mode:speed',items:[...grades('vs',3,-2),{id:'vs-L',l:'Curve length, L',h:'ft',v:600}]},
+ {g:'Sight-line assumptions',when:'v-mode:speed',items:sightLine('vs')},
+ {g:'Stopping assumptions',when:'v-mode:speed',items:[{ssd:'vs',noV:true,gHint:'percent; 0 for level'}]},
+ {g:'SSD = V₁t_r + V₁²/[2g(a/g ± G)]',when:'v-mode:ssd',items:[
+   {sel:'vss-find',label:'Find',opts:[['ssd','Stopping sight distance'],['v','Speed V'],['tr','Perception–reaction time t_r'],['g','Grade G'],['brk','Deceleration a or friction f']]},
+   {ssd:'vss',vWhen:'vss-find:ssd,tr,g,brk',trWhen:'vss-find:ssd,v,g,brk',gWhen:'vss-find:ssd,v,tr,brk',bWhen:'vss-find:ssd,v,tr,g'},
+   {id:'vss-ssd',l:'Stopping sight distance',h:'ft',v:570,when:'vss-find:v,tr,g,brk'}]}
+];
+const wa=w=>w?` data-when="${esc(w)}"`:'';
+function item(it){
+  if(!it)return '';
+  if(it.ssd){const g=ssdGroup(it);return `<div${wa(g.wrap)}>${g.items.map(item).join('')}</div>`}
+  if(it.g)return `<fieldset${wa(it.when)}><legend>${it.g}</legend>${it.items.map(item).join('')}</fieldset>`;
+  if(it.sel){const s=`<select id="${it.sel}" class="full"${it.label?'':` aria-label="${esc(it.opts[0][1])}"`}>${it.opts.map(o=>`<option value="${o[0]}"${it.def===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
+    return it.label?`<label class="selrow ${it.cls||''}"${wa(it.when)}><span>${it.label}</span>${s}</label>`:`<div${wa(it.when)}>${s}</div>`}
+  return `<label class="fld"${wa(it.when)}><span>${it.l}<span class="hint">${it.h}</span></span><input id="${it.id}" type="${it.t==='text'?'text':'number'}" step="any" inputmode="decimal" value="${esc(it.v)}"></label>`;
+}
+$('h-fields').innerHTML=HSPEC.map(item).join('');$('v-fields').innerHTML=VSPEC.map(item).join('');
+function cond(c){const[k,v]=c.split(':');if(k==='crest'||k==='sag'){const a=num(v+'-g1'),b=num(v+'-g2');const cr=!(a<b);return k==='crest'?cr:!cr}return v.split(',').includes(val(k))}
+function applyWhen(){document.querySelectorAll('[data-when]').forEach(el=>{const show=el.dataset.when.split('|').some(g=>g.split(';').every(cond));el.classList.toggle('hide',!show)})}
+
+/* ---------- run ---------- */
+const sd=p=>({v:num(p+'-v'),tr:num(p+'-tr'),brk:val(p+'-brk'),a:num(p+'-a'),bf:num(p+'-bf'),g:num(p+'-g')});
+const IN={
+ h:{design:()=>({v:num('h-v'),e:num('h-e'),fs:num('h-f'),rmode:val('h-rmode'),rv:num('h-rv'),r:num('h-r'),d:num('h-d'),delta:num('h-delta'),st:val('h-st'),sv:val('h-sv'),smode:val('h-smode'),ssd:num('h-ssd'),tr:num('h-tr'),brk:val('h-brk'),a:num('h-a'),bf:num('h-bf'),g:num('h-g'),off:num('h-off'),mav:num('h-mav'),mref:val('h-mref'),lw:num('h-lw')}),
+    geom:()=>({k1t:val('g-k1t'),k1:num('g-k1'),k2t:val('g-k2t'),k2:num('g-k2'),st:val('g-st'),sv:val('g-sv')}),
+    speed:()=>({find:val('sp-find'),v:num('sp-v'),r:num('sp-r'),e:num('sp-e'),fs:num('sp-f')}),
+    sight:()=>({find:val('si-find'),r:num('si-r'),off:num('si-off'),m:num('si-m'),mref:val('si-mref'),lw:num('si-lw'),smode:val('si-smode'),ssd:num('si-ssd'),...sd('si')}),
+    ssd:()=>({find:val('hs-find'),ssd:num('hs-ssd'),...sd('hs')})},
+ v:{design:()=>({g1:num('v-g1'),g2:num('v-g2'),smode:val('v-smode'),ssd:num('v-ssd'),...sd('v'),h1:num('v-h1'),h2:num('v-h2'),hh:num('v-hh'),beta:num('v-beta'),lmode:val('v-lmode'),L:num('v-L'),K:num('v-K'),anchor:val('v-anchor'),sta:val('v-sta'),elev:num('v-elev'),q:val('v-q'),qe:val('v-qe')}),
+    point:()=>({g1:num('p-g1'),g2:num('p-g2'),sta:val('p-sta'),elev:num('p-elev'),ps:val('p-ps'),pe:num('p-pe')}),
+    hl:()=>({g1:num('l-g1'),g2:num('l-g2'),anchor:val('l-anchor'),sta:val('l-sta'),elev:num('l-elev'),hs:val('l-hs')}),
+    speed:()=>({g1:num('vs-g1'),g2:num('vs-g2'),L:num('vs-L'),h1:num('vs-h1'),h2:num('vs-h2'),hh:num('vs-hh'),beta:num('vs-beta'),...sd('vs')}),
+    ssd:()=>({find:val('vss-find'),ssd:num('vss-ssd'),...sd('vss')})}};
+const FN={h:{design:calcH,geom:calcGeom,speed:calcSpeed,sight:calcSight,ssd:calcSSD},v:{design:calcV,point:calcPoint,hl:calcHL,speed:calcVSpeed,ssd:calcSSD}};
+const TITLE={err:'Check your inputs',warn:'Check this result',ok:'Note'};
+const LAST={};
+function run(k){applyWhen();const mode=val(k+'-mode');let r;
+  try{r=FN[k][mode](IN[k][mode]())}catch(e){r={M:[{l:'err',t:'Something went wrong with these inputs: '+e.message}],S:[]}}
+  LAST[k]=r;
+  $(k+'-msgs').innerHTML=r.M.map(m=>`<div class="msg ${m.l}"><b>${TITLE[m.l]}</b>${esc(m.t)}</div>`).join('');
+  $(k+'-steps').innerHTML=r.S.map((s,i)=>`<tr><td class="n">${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.eq)}</td><td class="sub">${esc(s.sub)}</td><td class="src">${esc(s.src)}</td></tr>`).join('');
+  const t=r.tiles&&!(r.M.some(m=>m.l==='err')&&r.tiles.length<2)?r.tiles:[['—','Fix the inputs above to see results']];
+  $(k+'-big').innerHTML=t.map(([v,l,c])=>`<div${c?` class="${c}"`:''}><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const fig=k==='h'?!!r.draw:r.pvc!==undefined;$(k+'-figc').classList.toggle('hide',!fig);(k==='h'?drawH:drawV)()}
+
+function drawH(){const r=LAST.h,s=$('h-svg');if(!r||!r.draw){s.innerHTML='';return}const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const D=r.delta/R2D,R=r.r,T=r.T,ext=Math.min(T*0.45,R*0.6);
+  const P=[];for(let i=0;i<=60;i++){const t=D*i/60;P.push([R*Math.sin(t),R*(1-Math.cos(t))])}
+  const PC=[0,0],PI=[T,0],PT=P[60],dir=[Math.cos(D),Math.sin(D)],bk=[-ext,0],fw=[PT[0]+dir[0]*ext,PT[1]+dir[1]*ext];
+  const mid=P[30],ch=[(PC[0]+PT[0])/2,(PC[1]+PT[1])/2];
+  const all=[...P,PI,bk,fw],xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),pad=W<520?34:52;
+  const k=Math.min((W-2*pad)/(x1-x0||1),(H-2*pad)/(y1-y0||1));
+  const X=p=>pad+(p[0]-x0)*k+((W-2*pad)-(x1-x0)*k)/2,Y=p=>H-pad-(p[1]-y0)*k-((H-2*pad)-(y1-y0)*k)/2,pt=p=>`${X(p).toFixed(1)} ${Y(p).toFixed(1)}`;
+  let m=`<path d="M${pt(bk)}L${pt(PI)}L${pt(fw)}" fill="none" stroke="#8396a3" stroke-width="1.5" stroke-dasharray="6 4"/><path d="M${pt(PC)}L${pt(PT)}" stroke="#8396a3" stroke-width="1" stroke-dasharray="2 3"/>`;
+  m+=`<path d="M${P.map(pt).join('L')}" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/><path d="M${pt(ch)}L${pt(mid)}" stroke="var(--amber)" stroke-width="2.5"/><path d="M${pt(mid)}L${pt(PI)}" stroke="var(--bad)" stroke-width="2.5"/>`;
+  const lb=(n,v)=>n+(isFinite(v)?' '+sta(v):''),dot=(p,l,dx,dy,anc)=>`<circle cx="${X(p)}" cy="${Y(p)}" r="5" fill="var(--blue-dark)"/><text class="lab" x="${X(p)+dx}" y="${Y(p)+dy}" text-anchor="${anc||'middle'}">${l}</text>`;
+  m+=dot(PC,lb('PC',r.pc),0,20)+dot(PI,lb('PI',r.pi),0,20)+dot(PT,lb('PT',r.pt),10,-8,'start');
+  m+=`<text x="${(X(ch)+X(mid))/2+8}" y="${(Y(ch)+Y(mid))/2}" style="fill:#815300;font-weight:650">M</text><text x="${(X(mid)+X(PI))/2+8}" y="${(Y(mid)+Y(PI))/2}" style="fill:var(--bad);font-weight:650">E</text><text x="${(X(PC)+X(PI))/2}" y="${Y(PC)-8}" text-anchor="middle">T</text>`;
+  m+=`<text x="12" y="20" class="lab">Plan sketch (to scale) · R = ${f(r.r,1)} ft, Δ = ${f(r.delta,2)}°</text>`;
+  s.innerHTML=m}
+function nice(m){if(!(m>0))return 1;const e=10**Math.floor(Math.log10(m/5)),r=m/5/e;return(r<1.5?1:r<3?2:r<7?5:10)*e}
+function drawV(){const r=LAST.v,s=$('v-svg');if(!r||r.pvc===undefined){s.innerHTML='';return}const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const L=r.L,g2=r.b+2*r.a*L,x0=r.pvc-L*0.25,x1=r.pvt+L*0.25,yf=x=>{if(x<r.pvc)return r.ec+r.b*(x-r.pvc);if(x>r.pvt)return r.et+g2*(x-r.pvt);const u=x-r.pvc;return r.a*u*u+r.b*u+r.ec};
+  const tg=x=>x<=r.pvi?r.ei+r.b*(x-r.pvi):r.ei+g2*(x-r.pvi);
+  const pts=[];for(let i=0;i<=120;i++){const x=x0+(x1-x0)*i/120;pts.push([x,yf(x),tg(x)])}
+  let ylo=Math.min(...pts.map(p=>Math.min(p[1],p[2]))),yhi=Math.max(...pts.map(p=>Math.max(p[1],p[2])));const pd=(yhi-ylo)*0.12||1;ylo-=pd;yhi+=pd;
+  const pl=W<520?46:62,pr=16,pt=26,pb=42,X=x=>pl+(x-x0)/(x1-x0)*(W-pl-pr),Y=y=>H-pb-(y-ylo)/(yhi-ylo)*(H-pt-pb);
+  let g='';const sx=nice(x1-x0),sy=nice(yhi-ylo);
+  for(let x=Math.ceil(x0/sx)*sx;x<=x1;x+=sx)g+=`<line x1="${X(x)}" x2="${X(x)}" y1="${pt}" y2="${H-pb}" stroke="var(--line)"/><text x="${X(x)}" y="${H-pb+16}" text-anchor="middle">${W<520?f(x/100,0):sta(x).replace('.00','')}</text>`;
+  for(let y=Math.ceil(ylo/sy)*sy;y<=yhi;y+=sy)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--line)"/><text x="${pl-6}" y="${Y(y)+4}" text-anchor="end">${f(y,1)}</text>`;
+  g+=`<text x="${(pl+W-pr)/2}" y="${H-6}" text-anchor="middle">Station${W<520?' (×100 ft)':''}</text><text transform="translate(12 ${(pt+H-pb)/2}) rotate(-90)" text-anchor="middle">Elevation (ft)</text>`;
+  let m=`<path d="M${pts.map(p=>X(p[0]).toFixed(1)+' '+Y(p[2]).toFixed(1)).join('L')}" fill="none" stroke="#8396a3" stroke-width="1.5" stroke-dasharray="6 4"/><path d="M${pts.map(p=>X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('L')}" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/>`;
+  const dot=(x,y,l,c,dy)=>`<circle cx="${X(x)}" cy="${Y(y)}" r="5" fill="${c||'var(--blue-dark)'}"/><text class="lab" x="${X(x)}" y="${Y(y)+(dy||-10)}" text-anchor="middle">${l}</text>`,up=r.crest?18:-10;
+  m+=dot(r.pvc,r.ec,'PVC','',up)+dot(r.pvt,r.et,'PVT','',up)+dot(r.pvi,r.ei,'PVI','#8396a3',r.crest?-10:18);
+  if(r.hl)m+=dot(r.hl.s,r.hl.y,r.crest?'high':'low','var(--good)',r.crest?-10:18);
+  if(r.q)m+=dot(r.q.s,r.q.y,'look-up','var(--amber)',r.crest?18:-10);
+  if(r.qe)r.qe.s.forEach(x=>m+=dot(x,r.qe.y,'elev','var(--amber)',r.crest?18:-10));
+  m+=`<text x="${pl+6}" y="16" class="lab">Profile · ${r.crest?'crest':'sag'} curve, L = ${f(L,1)} ft (vertical scale exaggerated)</text>`;
+  s.innerHTML=g+m}
+
+/* ---------- wiring ---------- */
+const DEF={};document.querySelectorAll('form input,form select').forEach(x=>DEF[x.id]=x.value);
+['h','v'].forEach(k=>{const fm=$(k+'-form');fm.addEventListener('input',()=>run(k));fm.addEventListener('change',()=>run(k))});
+document.querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.reset,keep=val(k+'-mode');$(k+'-form').querySelectorAll('input,select').forEach(x=>{if(x.id in DEF)x.value=DEF[x.id]});$(k+'-mode').value=keep;run(k)}));
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const r=LAST[b.dataset.copy];if(!r)return;
+  const txt=r.S.map((s,i)=>[i+1,s.name,s.eq,s.sub,s.src].join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(_){b.textContent='Copy blocked: select the table'}setTimeout(()=>b.textContent='Copy steps',1800)}));
+const tabs=[...document.querySelectorAll('[role="tab"]')],panels=tabs.map(t=>$(t.getAttribute('aria-controls')));
+tabs.forEach((tab,i)=>{tab.addEventListener('click',()=>{tabs.forEach((t,j)=>{t.setAttribute('aria-selected',String(i===j));panels[j].hidden=i!==j});run(i?'v':'h')});
+  tab.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const n=tabs[(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];n.click();n.focus()}})});
+const roH=new ResizeObserver(drawH);roH.observe($('h-svg'));const roV=new ResizeObserver(drawV);roV.observe($('v-svg'));
+run('h');run('v');
+}
+</script>
+</body>
+</html>
