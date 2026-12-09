@@ -462,6 +462,11 @@ function calcV(I){
   if(!I.quiet)S.push({name:'Grade difference and curve type',eq:'A = |G₁ − G₂| ; crest if G₁ > G₂, sag if G₁ < G₂',sub:`A = |${f(g1)} − ${pn(g2)}| = ${f(A)}% → ${crest?'crest':'sag'} curve`,src:SRC.A});
   let L;
   if(I.noSSD){L=I.L}
+  else if(I.smode==='none'){
+    if(I.lmode==='min'){err('The minimum length comes from the stopping sight distance, so it cannot be found with SSD skipped. Choose "I will enter the curve length" or "Length from a K-value", or turn SSD back on.');return R}
+    if(I.lmode==='k'){if(bad(I.K)||I.K<=0){err('K must be greater than 0.');return R}L=I.K*A;S.push({name:'Length from K',eq:'L = K · A',sub:`L = ${f(I.K)} × ${f(A)} = ${f(L)} ft`,src:SRC.K})}
+    else{if(bad(I.L)||I.L<=0){err('Curve length must be greater than 0 ft.');return R}L=I.L;S.push({name:'Curve length (given)',eq:'L = given',sub:`L = ${f(L)} ft`,src:'Input'})}
+    ok('SSD skipped: the curve length is given, so it is not checked against stopping sight distance. Stations, elevations and the high/low point do not depend on SSD.')}
   else{
     const ssd=ssdCalc({mode:I.smode,ssd:I.ssd,v:I.v,tr:I.tr,brk:I.brk,a:I.a,bf:I.bf,g:I.g},S,err,warn);
     if(isNaN(ssd))return R;R.ssd=ssd;
@@ -689,10 +694,12 @@ const VSPEC=[
  {sel:'v-mode',label:'What do you need to find?',cls:'modepick',opts:[['design','Design a curve: minimum length for SSD, stations, elevations, high/low point'],['point','Curve length that passes through a given point'],['hl','Curve length that puts the high/low point at a given station'],['speed','Design speed an existing curve allows'],['ssd','Stopping sight distance: solve for any variable']]},
  {g:'Grades',when:'v-mode:design',items:grades('v',3,-2)},
  {g:'Stopping sight distance',when:'v-mode:design',items:[
-   {sel:'v-smode',opts:[['calc','Compute SSD from design speed'],['given','I know the SSD']]},
+   {sel:'v-smode',opts:[['calc','Compute SSD from design speed'],['given','I know the SSD'],['none','Skip SSD: the problem gives L or K']]},
+   {note:'Use SSD when the problem gives a design speed and you must find how long the curve has to be.',when:'v-smode:calc,given'},
+   {note:'Skip SSD when the problem already gives the curve length L (or K) and asks only for stations, elevations or the high/low point, like M&W Example 3.1. SSD only sets the length; it never changes the geometry. The length is then not checked for sight distance.',when:'v-smode:none'},
    {ssd:'v',when:'v-smode:calc',gHint:'percent; 0 for level'},
    {id:'v-ssd',l:'Stopping sight distance, S',h:'ft',v:570,when:'v-smode:given'}]},
- {g:'Sight-line assumptions',when:'v-mode:design',items:sightLine('v')},
+ {g:'Sight-line assumptions',when:'v-mode:design;v-smode:calc,given',items:sightLine('v')},
  {g:'Curve length and location',when:'v-mode:design',items:[
    {sel:'v-lmode',opts:[['min','Use the minimum length for SSD'],['given','I will enter the curve length'],['k','Length from a K-value']]},
    {id:'v-L',l:'Curve length, L',h:'ft (horizontal)',v:800,when:'v-lmode:given'},
@@ -723,6 +730,7 @@ const wa=w=>w?` data-when="${esc(w)}"`:'';
 function item(it){
   if(!it)return '';
   if(it.ssd){const g=ssdGroup(it);return `<div${wa(g.wrap)}>${g.items.map(item).join('')}</div>`}
+  if(it.note)return `<p class="hint"${wa(it.when)} style="margin:.2rem 0 .6rem">${esc(it.note)}</p>`;
   if(it.g)return `<fieldset${wa(it.when)}><legend>${it.g}</legend>${it.items.map(item).join('')}</fieldset>`;
   if(it.sel){const s=`<select id="${it.sel}" class="full"${it.label?'':` aria-label="${esc(it.opts[0][1])}"`}>${it.opts.map(o=>`<option value="${o[0]}"${it.def===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
     return it.label?`<label class="selrow ${it.cls||''}"${wa(it.when)}><span>${it.label}</span>${s}</label>`:`<div${wa(it.when)}>${s}</div>`}
