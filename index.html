@@ -3,48 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#12334a">
+  <meta name="theme-color" content="#0b5aa2">
   <title>Transportation Design Calculator</title>
   <meta name="claude:search" content="A two-module highway geometric design calculator for horizontal and vertical curves. Users pick what they need to find, such as minimum radius, curve elements from any two known values, maximum speed, superelevation, sight clearance, stopping sight distance, crest or sag curve length, curve length through a point or from a high point, or the design speed of an existing curve, and get every step with its equation, source and plain-language input checks. Shows a plan sketch and a profile plot.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
-    /* VOICE: a careful engineering calculator — exact, plain, readable
-       IDEA: a roadway plan-and-profile sheet beside the hand calculation
-       PICTURE: live plan sketch (horizontal) and profile plot (vertical) next to the key results
-       COLOUR and TYPE: the group's existing steel blue, white cards, amber and red only for input checks; system UI font
-       LAYOUT: header, module tabs, inputs left / results + drawing right, numbered step table below */
+    /* VOICE: a state-DOT style engineering tool — official-looking, plain, readable
+       IDEA: a highway agency web page with the calculator as its main service
+       PICTURE: a drawn banner of a curving two-lane road with chevron signs; live plan sketch and profile beside the results
+       COLOUR and TYPE: DOT navy and bright blue, white pages, sky-blue slanted stripes, orange only for warnings; Source Sans 3
+       LAYOUT: white title strip, navy menu bar holding the two module tabs, short banner, then inputs left / results right, steps below */
     :root {
       color-scheme: light;
-      --ink: #172b3a; --muted: #526777; --blue: #145a78; --blue-dark: #0e4059;
-      --line: #cbd7df; --surface: #fff; --page: #f2f6f8;
-      --good: #17613c; --warn: #815300; --bad: #9c2c24; --amber: #e6a700;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --ink: #1f2a33; --muted: #55626d; --blue: #0b5aa2; --blue-dark: #08447d; --sky: #0d8bd9; --stripe: #7cc4ef;
+      --line: #d3dde5; --surface: #fff; --page: #f4f7fa;
+      --good: #17613c; --warn: #b33f00; --bad: #b3261e; --amber: #e04f0f; --orange: #e04f0f;
+      font-family: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
     }
     * { box-sizing: border-box; min-width: 0; }
-    body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; overflow-x: clip; }
-    header { background: var(--blue-dark); color: white; padding: 2rem 1rem 1.6rem; }
+    body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; overflow-x: clip; font-size: 17px; }
     .wrap { max-width: 1180px; margin: 0 auto; }
-    header h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.4rem); letter-spacing: -.025em; line-height: 1.1; }
-    header p { margin: .45rem 0 0; color: #e0edf3; max-width: 700px; }
     main { padding: 1.5rem 1rem 2rem; }
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
+  <style>
+    .strip { background: #fff; border-bottom: 1px solid var(--line); }
+    .stripin { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 1.5rem; padding: .9rem 1rem; }
+    .proj { font-size: clamp(1.35rem, 3.2vw, 1.9rem); color: #3a4650; font-weight: 400; letter-spacing: .005em; }
+    .course { color: var(--orange); font-weight: 700; font-size: .95rem; }
+    .navbar { background: var(--blue); }
+    .navin { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 1rem; }
+    .tab { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: 1.12rem; font-weight: 600; padding: .85rem 1.4rem; min-height: 54px; cursor: pointer; }
+    .tab:hover { background: #0a4f8f; }
+    .tab[aria-selected="true"] { background: var(--sky); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-inline: 1.9rem; }
+    .navnote { margin-left: auto; align-self: center; color: #cfe4f6; font-size: .9rem; padding: .4rem 0; }
+    .hero { position: relative; height: clamp(150px, 22vw, 230px); overflow: hidden; background: #3d4423; }
+    .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .herobox { position: absolute; left: 0; top: 50%; transform: translateY(-50%); background: rgba(14,16,14,.78); color: #fff; padding: 1rem 3.2rem 1rem max(1rem, calc((100vw - 1180px) / 2 + 1rem)); clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); max-width: min(92%, 760px); }
+    .herobox .h1 { margin: 0; font-size: clamp(1.35rem, 3.4vw, 2.3rem); font-weight: 600; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+    .herobox p:not(.h1) { margin: .35rem 0 0; color: #e6ebef; font-size: clamp(.9rem, 1.6vw, 1.02rem); }
+    @media (max-width: 600px) { .navnote { display: none; } .tab { flex: 1 1 50%; padding-inline: .6rem; font-size: 1rem; } .tab[aria-selected="true"] { clip-path: none; } .herobox p:not(.h1) { display: none; } }
+  </style>
   <header>
-    <div class="wrap">
-      <h1>Transportation Design Calculator</h1>
-      <p>Horizontal and vertical curve design. Enter the values; every result shows its steps, equation and source.</p>
+    <div class="strip"><div class="wrap stripin"><span class="proj" role="heading" aria-level="1">Transportation Design Calculator</span><span class="course">CE 3100 · Fundamentals of Transportation Engineering</span></div></div>
+    <nav class="navbar" aria-label="Calculator modules"><div class="wrap navin" role="tablist">
+      <button class="tab" id="h-tab" type="button" role="tab" aria-controls="h-panel" aria-selected="true">Horizontal curves</button>
+      <button class="tab" id="v-tab" type="button" role="tab" aria-controls="v-panel" aria-selected="false">Vertical curves</button>
+      <span class="navnote">Mannering &amp; Washburn, Ch. 3</span>
+    </div></nav>
+    <div class="hero">
+      <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a2c"/><stop offset="1" stop-color="#36401f"/></linearGradient>
+          <g id="chev"><rect x="-1.5" y="0" width="3" height="60" fill="#7d8183"/><rect x="-14" y="-30" width="28" height="34" rx="2" fill="#f2b705"/><path d="M7 -25 L-7 -13 L7 -1 L7 -6 L-1 -13 L7 -20Z" fill="#161616"/></g></defs>
+        <rect width="1200" height="240" fill="url(#sky)"/>
+        <g opacity=".9"><circle cx="60" cy="40" r="70" fill="#7a5a22"/><circle cx="190" cy="20" r="80" fill="#5d6a2a"/><circle cx="330" cy="50" r="75" fill="#8a6326"/><circle cx="470" cy="15" r="70" fill="#6b5524"/><circle cx="620" cy="35" r="70" fill="#566827"/><circle cx="770" cy="10" r="75" fill="#8d6a2b"/><circle cx="930" cy="30" r="80" fill="#5f5a25"/><circle cx="1080" cy="15" r="75" fill="#7b6a2a"/><circle cx="1190" cy="45" r="70" fill="#566126"/></g>
+        <path d="M0 240 L0 170 C 300 150, 520 120, 700 115 C 900 110, 1050 130, 1200 150 L1200 240Z" fill="#4f6a2a"/>
+        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#f3f3ef" stroke-width="112"/>
+        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#77787a" stroke-width="102"/>
+        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#e3a92a" stroke-width="7"/>
+        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#77787a" stroke-width="2.4"/>
+        <use href="#chev" transform="translate(705 70) scale(.65)"/><use href="#chev" transform="translate(820 62) scale(.8)"/><use href="#chev" transform="translate(950 60) scale(1)"/><use href="#chev" transform="translate(1075 62) scale(1.25)"/><use href="#chev" transform="translate(1170 70) scale(1.5)"/>
+      </svg>
+      <div class="herobox"><p class="h1">Horizontal and vertical curve design</p><p>Every result shows its steps, the equation used and its source.</p></div>
     </div>
   </header>
 
   <style>
-    .tabs { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
-    .tab { appearance: none; border: 2px solid var(--blue); border-radius: 8px; background: white; color: var(--blue-dark); padding: .7rem 1rem; font: inherit; font-weight: 700; cursor: pointer; min-height: 46px; }
-    .tab[aria-selected="true"] { background: var(--blue); color: white; }
     button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
     .calc { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
     @media (max-width: 900px) { .calc { grid-template-columns: minmax(0, 1fr); } }
-    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1rem, 3vw, 1.4rem); box-shadow: 0 3px 12px #16364a0b; }
+    .card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: clamp(1rem, 3vw, 1.4rem); padding-top: calc(clamp(1rem, 3vw, 1.4rem) + 6px); box-shadow: 0 2px 10px #0b2a4a0d; overflow: hidden; }
+    .card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: var(--stripe); clip-path: polygon(0 0, 100% 0, 100% 35%, 0 100%); }
     .card h2 { margin: 0 0 .25rem; font-size: 1.45rem; line-height: 1.15; }
     .intro { color: var(--muted); margin: 0 0 1rem; font-size: .95rem; }
     fieldset { border: 0; border-top: 1px solid var(--line); padding: .8rem 0 .2rem; margin: 0; }
@@ -52,10 +84,11 @@
     .fld { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em; gap: .6rem; align-items: center; margin: .45rem 0; }
     .fld > span { font-weight: 650; font-size: .95rem; line-height: 1.25; }
     .hint { display: block; color: var(--muted); font-size: .84rem; font-weight: 400; margin-top: .1rem; }
-    input, select { width: 100%; min-height: 44px; border: 1px solid #8396a3; border-radius: 7px; padding: .5rem .6rem; color: var(--ink); background: white; font: inherit; font-size: 16px; }
+    input, select { width: 100%; min-height: 44px; border: 1px solid #8396a3; border-radius: 3px; padding: .5rem .6rem; color: var(--ink); background: white; font: inherit; font-size: 16px; }
     select.full { margin: .3rem 0 .4rem; }
     .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
-    .secondary { min-height: 44px; border-radius: 7px; padding: .5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; border: 1px solid #8396a3; background: white; color: var(--ink); }
+    .secondary { min-height: 44px; border-radius: 3px; padding: .5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--blue); background: white; color: var(--blue); }
+    .secondary:hover { background: var(--blue); color: #fff; }
     .sample { font-size: .84rem; color: var(--muted); margin: .7rem 0 0; }
     .hide { display: none !important; }
     .res { display: grid; gap: 1rem; }
@@ -65,14 +98,14 @@
     .big span { font-size: .84rem; color: var(--muted); }
     .big .pass { border-color: var(--good); } .big .fail { border-color: var(--bad); }
     .msgs { display: grid; gap: .6rem; }
-    .msg { padding: .75rem .9rem; border-radius: 8px; border-left: 5px solid; font-size: .95rem; }
+    .msg { padding: .75rem .9rem; border-radius: 3px; border-left: 5px solid; font-size: .95rem; }
     .msg b { display: block; }
     .msg.err { background: #fff0ef; border-color: var(--bad); }
-    .msg.warn { background: #fff7e7; border-color: var(--warn); }
+    .msg.warn { background: #fff1e8; border-color: var(--orange); }
     .msg.ok { background: #eef8f1; border-color: var(--good); }
     .fig { position: relative; min-height: 320px; }
     .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .fig text { font: 12px system-ui, sans-serif; fill: var(--muted); }
+    .fig text { font: 13px "Source Sans 3", system-ui, sans-serif; fill: var(--muted); }
     .fig .lab { fill: var(--ink); font-weight: 650; }
     .steps { margin-top: 1.2rem; }
     .steps h3 { margin: 0 0 .5rem; font-size: 1.2rem; }
@@ -83,10 +116,9 @@
     td.n { font-weight: 800; color: var(--blue); white-space: nowrap; }
     td.sub { font-variant-numeric: tabular-nums; }
     td.src { color: var(--muted); font-size: .82rem; }
-    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border: 1px solid #e4c875; border-radius: 8px; background: #fff9e8; color: #574414; font-size: .92rem; }
+    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border-left: 5px solid var(--orange); border-radius: 3px; background: #fff; color: var(--ink); font-size: .95rem; }
     footer { color: var(--muted); font-size: .85rem; text-align: center; padding: 0 1rem 1.5rem; }
     @media (max-width: 600px) {
-      .tab { flex: 1 1 100%; }
       .fld { grid-template-columns: minmax(0, 1fr) 8em; }
       table { font-size: 13px; }
       .stack thead { display: none; } .stack tr { display: grid; padding-block: 10px; }
@@ -99,14 +131,10 @@
   <style>
     .selrow { display: block; margin: .2rem 0 .6rem; }
     .selrow > span { display: block; font-weight: 800; color: var(--blue-dark); margin-bottom: .3rem; }
-    .modepick { background: #edf5f8; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .8rem .2rem; margin-bottom: .6rem; }
+    .modepick { background: #e9f4fc; border: 1px solid #c4def2; border-radius: 3px; padding: .7rem .8rem .2rem; margin-bottom: .6rem; }
   </style>
 
   <main class="wrap">
-    <nav class="tabs" aria-label="Calculator modules" role="tablist">
-      <button class="tab" id="h-tab" type="button" role="tab" aria-controls="h-panel" aria-selected="true">1. Horizontal curves</button>
-      <button class="tab" id="v-tab" type="button" role="tab" aria-controls="v-panel" aria-selected="false">2. Vertical curves</button>
-    </nav>
 
     <section id="h-panel" role="tabpanel" aria-labelledby="h-tab">
       <div class="calc">
@@ -781,7 +809,7 @@ function drawH(){const r=LAST.h,s=$('h-svg');if(!r||!r.draw){s.innerHTML='';retu
   m+=`<path d="M${P.map(pt).join('L')}" fill="none" stroke="var(--blue)" stroke-width="4" stroke-linecap="round"/><path d="M${pt(ch)}L${pt(mid)}" stroke="var(--amber)" stroke-width="2.5"/><path d="M${pt(mid)}L${pt(PI)}" stroke="var(--bad)" stroke-width="2.5"/>`;
   const lb=(n,v)=>n+(isFinite(v)?' '+sta(v):''),dot=(p,l,dx,dy,anc)=>`<circle cx="${X(p)}" cy="${Y(p)}" r="5" fill="var(--blue-dark)"/><text class="lab" x="${X(p)+dx}" y="${Y(p)+dy}" text-anchor="${anc||'middle'}">${l}</text>`;
   m+=dot(PC,lb('PC',r.pc),0,20)+dot(PI,lb('PI',r.pi),0,20)+dot(PT,lb('PT',r.pt),10,-8,'start');
-  m+=`<text x="${(X(ch)+X(mid))/2+8}" y="${(Y(ch)+Y(mid))/2}" style="fill:#815300;font-weight:650">M</text><text x="${(X(mid)+X(PI))/2+8}" y="${(Y(mid)+Y(PI))/2}" style="fill:var(--bad);font-weight:650">E</text><text x="${(X(PC)+X(PI))/2}" y="${Y(PC)-8}" text-anchor="middle">T</text>`;
+  m+=`<text x="${(X(ch)+X(mid))/2+8}" y="${(Y(ch)+Y(mid))/2}" style="fill:var(--orange);font-weight:650">M</text><text x="${(X(mid)+X(PI))/2+8}" y="${(Y(mid)+Y(PI))/2}" style="fill:var(--bad);font-weight:650">E</text><text x="${(X(PC)+X(PI))/2}" y="${Y(PC)-8}" text-anchor="middle">T</text>`;
   m+=`<text x="12" y="20" class="lab">Plan sketch (to scale) · R = ${f(r.r,1)} ft, Δ = ${f(r.delta,2)}°</text>`;
   s.innerHTML=m}
 function nice(m){if(!(m>0))return 1;const e=10**Math.floor(Math.log10(m/5)),r=m/5/e;return(r<1.5?1:r<3?2:r<7?5:10)*e}
