@@ -9,11 +9,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
-    /* VOICE: a state-DOT style engineering tool — official-looking, plain, readable
-       IDEA: a highway agency web page with the calculator as its main service
-       PICTURE: a drawn banner of a curving two-lane road with chevron signs; live plan sketch and profile beside the results
-       COLOUR and TYPE: DOT navy and bright blue, white pages, sky-blue slanted stripes, orange only for warnings; Source Sans 3
-       LAYOUT: white title strip, navy menu bar holding the two module tabs, short banner, then inputs left / results right, steps below */
+    /* VOICE: a modern engineering calculator with a light DOT accent — exact, calm, readable
+       IDEA: a project sheet with a title block and a picture of the road being designed
+       PICTURE: a small drawn road curve with chevron signs in the header; live plan sketch and profile beside the results
+       COLOUR and TYPE: deep navy header, DOT blue for actions, sky-blue card tops, orange for warnings; Source Sans 3
+       LAYOUT: header (title left, road art right), rounded tab switcher overlapping it, inputs left / results right, steps below */
     :root {
       color-scheme: light;
       --ink: #1f2a33; --muted: #55626d; --blue: #0b5aa2; --blue-dark: #08447d; --sky: #0d8bd9; --stripe: #7cc4ef;
@@ -24,59 +24,68 @@
     * { box-sizing: border-box; min-width: 0; }
     body { margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; overflow-x: clip; font-size: 17px; }
     .wrap { max-width: 1180px; margin: 0 auto; }
-    main { padding: 1.5rem 1rem 2rem; }
+    main { padding: 1.2rem 1rem 2rem; }
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
   <style>
-    .strip { background: #fff; border-bottom: 1px solid var(--line); }
-    .stripin { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem 1.5rem; padding: .9rem 1rem; }
-    .proj { font-size: clamp(1.35rem, 3.2vw, 1.9rem); color: #3a4650; font-weight: 400; letter-spacing: .005em; }
-    .course { color: var(--orange); font-weight: 700; font-size: .95rem; }
-    .navbar { background: var(--blue); }
-    .navin { display: flex; flex-wrap: wrap; align-items: stretch; padding: 0 1rem; }
-    .tab { appearance: none; border: 0; background: transparent; color: #fff; font: inherit; font-size: 1.12rem; font-weight: 600; padding: .85rem 1.4rem; min-height: 54px; cursor: pointer; }
-    .tab:hover { background: #0a4f8f; }
-    .tab[aria-selected="true"] { background: var(--sky); clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding-inline: 1.9rem; }
-    .navnote { margin-left: auto; align-self: center; color: #cfe4f6; font-size: .9rem; padding: .4rem 0; }
-    .hero { position: relative; height: clamp(150px, 22vw, 230px); overflow: hidden; background: #3d4423; }
-    .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .herobox { position: absolute; left: 0; top: 50%; transform: translateY(-50%); background: rgba(14,16,14,.78); color: #fff; padding: 1rem 3.2rem 1rem max(1rem, calc((100vw - 1180px) / 2 + 1rem)); clip-path: polygon(0 0, 100% 0, calc(100% - 26px) 100%, 0 100%); max-width: min(92%, 760px); }
-    .herobox .h1 { margin: 0; font-size: clamp(1.35rem, 3.4vw, 2.3rem); font-weight: 600; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
-    .herobox p:not(.h1) { margin: .35rem 0 0; color: #e6ebef; font-size: clamp(.9rem, 1.6vw, 1.02rem); }
-    @media (max-width: 600px) { .navnote { display: none; } .tab { flex: 1 1 50%; padding-inline: .6rem; font-size: 1rem; } .tab[aria-selected="true"] { clip-path: none; } .herobox p:not(.h1) { display: none; } }
+    .top { background: radial-gradient(120% 140% at 85% 0%, #17508a 0%, #0c2a47 55%, #0a2139 100%); color: #fff; padding: clamp(1.4rem, 3vw, 2.2rem) 1rem 3.4rem; }
+    .topgrid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.5rem 2.5rem; align-items: center; }
+    .kicker { margin: 0 0 .5rem; color: #ffb48a; font-weight: 600; font-size: .95rem; }
+    .top h1 { margin: 0; font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.04; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+    .top .sub { margin: .7rem 0 0; color: #c9d8e6; max-width: 34em; font-size: 1.05rem; }
+    .art { width: 100%; aspect-ratio: 520 / 220; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px #0006; }
+    .art svg { display: block; width: 100%; height: 100%; }
+    .top > .wrap, .tabbar > .wrap { padding-inline: 1rem; }
+    .tabbar { margin-top: -1.9rem; padding: 0 1rem; position: relative; z-index: 1; }
+    .seg { display: inline-flex; gap: 4px; padding: 5px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 18px #0b2a4a1f; }
+    .tab { appearance: none; display: inline-flex; align-items: center; gap: .55rem; border: 0; border-radius: 10px; background: transparent; color: var(--blue-dark); font: inherit; font-size: 1.08rem; font-weight: 600; padding: .65rem 1.15rem; min-height: 50px; cursor: pointer; transition: background .15s, color .15s; }
+    .tab svg { width: 26px; height: 18px; flex: none; }
+    .tab:hover { background: #e7f1fb; }
+    .tab[aria-selected="true"] { background: var(--blue); color: #fff; box-shadow: 0 2px 6px #0b5aa255; }
+    .tab:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+    @media (max-width: 760px) { .topgrid { grid-template-columns: minmax(0, 1fr); } .art { max-width: 520px; } }
+    @media (max-width: 600px) { .tab .long { display: none; } .seg { display: flex; } .tab { flex: 1 1 50%; justify-content: center; padding-inline: .5rem; font-size: 1rem; } .top .sub { font-size: .98rem; } }
   </style>
-  <header>
-    <div class="strip"><div class="wrap stripin"><span class="proj" role="heading" aria-level="1">Transportation Design Calculator</span><span class="course">CE 3100 · Fundamentals of Transportation Engineering</span></div></div>
-    <nav class="navbar" aria-label="Calculator modules"><div class="wrap navin" role="tablist">
-      <button class="tab" id="h-tab" type="button" role="tab" aria-controls="h-panel" aria-selected="true">Horizontal curves</button>
-      <button class="tab" id="v-tab" type="button" role="tab" aria-controls="v-panel" aria-selected="false">Vertical curves</button>
-      <span class="navnote">Mannering &amp; Washburn, Ch. 3</span>
-    </div></nav>
-    <div class="hero">
-      <svg viewBox="0 0 1200 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a5a2c"/><stop offset="1" stop-color="#36401f"/></linearGradient>
-          <g id="chev"><rect x="-1.5" y="0" width="3" height="60" fill="#7d8183"/><rect x="-14" y="-30" width="28" height="34" rx="2" fill="#f2b705"/><path d="M7 -25 L-7 -13 L7 -1 L7 -6 L-1 -13 L7 -20Z" fill="#161616"/></g></defs>
-        <rect width="1200" height="240" fill="url(#sky)"/>
-        <g opacity=".9"><circle cx="60" cy="40" r="70" fill="#7a5a22"/><circle cx="190" cy="20" r="80" fill="#5d6a2a"/><circle cx="330" cy="50" r="75" fill="#8a6326"/><circle cx="470" cy="15" r="70" fill="#6b5524"/><circle cx="620" cy="35" r="70" fill="#566827"/><circle cx="770" cy="10" r="75" fill="#8d6a2b"/><circle cx="930" cy="30" r="80" fill="#5f5a25"/><circle cx="1080" cy="15" r="75" fill="#7b6a2a"/><circle cx="1190" cy="45" r="70" fill="#566126"/></g>
-        <path d="M0 240 L0 170 C 300 150, 520 120, 700 115 C 900 110, 1050 130, 1200 150 L1200 240Z" fill="#4f6a2a"/>
-        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#f3f3ef" stroke-width="112"/>
-        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#77787a" stroke-width="102"/>
-        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#e3a92a" stroke-width="7"/>
-        <path d="M430 250 C 470 175, 600 130, 790 122 S 1080 135, 1230 160" fill="none" stroke="#77787a" stroke-width="2.4"/>
-        <use href="#chev" transform="translate(705 70) scale(.65)"/><use href="#chev" transform="translate(820 62) scale(.8)"/><use href="#chev" transform="translate(950 60) scale(1)"/><use href="#chev" transform="translate(1075 62) scale(1.25)"/><use href="#chev" transform="translate(1170 70) scale(1.5)"/>
-      </svg>
-      <div class="herobox"><p class="h1">Horizontal and vertical curve design</p><p>Every result shows its steps, the equation used and its source.</p></div>
+  <header class="top">
+    <div class="wrap topgrid">
+      <div>
+        <p class="kicker">CE 3100 · Fundamentals of Transportation Engineering</p>
+        <h1>Transportation Design Calculator</h1>
+        <p class="sub">Horizontal and vertical curve design. Every result shows its steps, the equation used and its source.</p>
+      </div>
+      <div class="art">
+        <svg viewBox="0 0 520 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd0f0"/><stop offset="1" stop-color="#e8f4fb"/></linearGradient>
+            <linearGradient id="fieldg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fb85a"/><stop offset="1" stop-color="#5f8f3a"/></linearGradient>
+            <g id="cv"><rect x="-1" y="0" width="2" height="15" fill="#6d7377"/><rect x="-8" y="-13" width="16" height="15" rx="1.5" fill="#f5b800"/><path d="M-3.5 -10.5 L3 -5.5 L-3.5 -0.5 L-3.5 -3 L0 -5.5 L-3.5 -8Z" fill="#1a1a1a"/></g>
+          </defs>
+          <rect width="520" height="220" fill="url(#skyg)"/>
+          <circle cx="440" cy="44" r="18" fill="#fff6d6"/>
+          <path d="M0 112 C 70 86, 130 92, 200 100 C 260 80, 330 78, 400 96 C 450 84, 490 88, 520 98 L520 220 L0 220Z" fill="#7ea7b8" opacity=".55"/>
+          <path d="M0 120 C 90 104, 170 112, 260 114 C 350 104, 440 106, 520 114 L520 220 L0 220Z" fill="url(#fieldg)"/>
+          <g fill="#4d7a33"><ellipse cx="38" cy="116" rx="16" ry="11"/><ellipse cx="62" cy="112" rx="12" ry="9"/><ellipse cx="470" cy="113" rx="14" ry="9"/><ellipse cx="495" cy="116" rx="11" ry="8"/></g>
+          <path d="M70 220 C 120 178, 210 140, 330 124 C 380 118, 420 116, 452 116 L 462 117 C 430 120, 390 124, 350 132 C 270 150, 220 182, 205 220Z" fill="#6c6f73"/>
+          <path d="M70 220 C 120 178, 210 140, 330 124 C 380 118, 420 116, 452 116" fill="none" stroke="#fff" stroke-width="2.5"/>
+          <path d="M205 220 C 220 182, 270 150, 350 132 C 390 124, 430 120, 462 117" fill="none" stroke="#fff" stroke-width="2.5"/>
+          <path d="M138 220 C 168 180, 240 145, 340 128 C 385 121, 425 118, 457 116.5" fill="none" stroke="#f2b31f" stroke-width="2.4" stroke-dasharray="1 0"/>
+          <use href="#cv" transform="translate(316 110) scale(.8)"/><use href="#cv" transform="translate(270 118) scale(1)"/><use href="#cv" transform="translate(222 132) scale(1.25)"/><use href="#cv" transform="translate(172 152) scale(1.55)"/>
+        </svg>
+      </div>
     </div>
   </header>
+  <nav class="tabbar" aria-label="Calculator modules"><div class="wrap"><div class="seg" role="tablist">
+    <button class="tab" id="h-tab" type="button" role="tab" aria-controls="h-panel" aria-selected="true"><svg viewBox="0 0 26 18" aria-hidden="true"><path d="M2 15 L9 15 Q19 15 22 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="9" cy="15" r="1.8" fill="currentColor"/></svg>Horizontal<span class="long"> curves</span></button>
+    <button class="tab" id="v-tab" type="button" role="tab" aria-controls="v-panel" aria-selected="false"><svg viewBox="0 0 26 18" aria-hidden="true"><path d="M2 14 Q13 0 24 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M2 16 L24 16" stroke="currentColor" stroke-width="1.2" opacity=".5"/></svg>Vertical<span class="long"> curves</span></button>
+  </div></div></nav>
 
   <style>
     button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
     .calc { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
     @media (max-width: 900px) { .calc { grid-template-columns: minmax(0, 1fr); } }
-    .card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: clamp(1rem, 3vw, 1.4rem); padding-top: calc(clamp(1rem, 3vw, 1.4rem) + 6px); box-shadow: 0 2px 10px #0b2a4a0d; overflow: hidden; }
-    .card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: var(--stripe); clip-path: polygon(0 0, 100% 0, 100% 35%, 0 100%); }
+    .card { position: relative; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--stripe); border-radius: 12px; padding: clamp(1rem, 3vw, 1.4rem); box-shadow: 0 2px 12px #0b2a4a0d; }
     .card h2 { margin: 0 0 .25rem; font-size: 1.45rem; line-height: 1.15; }
     .intro { color: var(--muted); margin: 0 0 1rem; font-size: .95rem; }
     fieldset { border: 0; border-top: 1px solid var(--line); padding: .8rem 0 .2rem; margin: 0; }
@@ -84,10 +93,10 @@
     .fld { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em; gap: .6rem; align-items: center; margin: .45rem 0; }
     .fld > span { font-weight: 650; font-size: .95rem; line-height: 1.25; }
     .hint { display: block; color: var(--muted); font-size: .84rem; font-weight: 400; margin-top: .1rem; }
-    input, select { width: 100%; min-height: 44px; border: 1px solid #8396a3; border-radius: 3px; padding: .5rem .6rem; color: var(--ink); background: white; font: inherit; font-size: 16px; }
+    input, select { width: 100%; min-height: 44px; border: 1px solid #8396a3; border-radius: 8px; padding: .5rem .6rem; color: var(--ink); background: white; font: inherit; font-size: 16px; }
     select.full { margin: .3rem 0 .4rem; }
     .actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
-    .secondary { min-height: 44px; border-radius: 3px; padding: .5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--blue); background: white; color: var(--blue); }
+    .secondary { min-height: 44px; border-radius: 8px; padding: .5rem 1rem; font: inherit; font-weight: 700; cursor: pointer; border: 2px solid var(--blue); background: white; color: var(--blue); }
     .secondary:hover { background: var(--blue); color: #fff; }
     .sample { font-size: .84rem; color: var(--muted); margin: .7rem 0 0; }
     .hide { display: none !important; }
@@ -98,7 +107,7 @@
     .big span { font-size: .84rem; color: var(--muted); }
     .big .pass { border-color: var(--good); } .big .fail { border-color: var(--bad); }
     .msgs { display: grid; gap: .6rem; }
-    .msg { padding: .75rem .9rem; border-radius: 3px; border-left: 5px solid; font-size: .95rem; }
+    .msg { padding: .75rem .9rem; border-radius: 8px; border-left: 5px solid; font-size: .95rem; }
     .msg b { display: block; }
     .msg.err { background: #fff0ef; border-color: var(--bad); }
     .msg.warn { background: #fff1e8; border-color: var(--orange); }
@@ -116,7 +125,7 @@
     td.n { font-weight: 800; color: var(--blue); white-space: nowrap; }
     td.sub { font-variant-numeric: tabular-nums; }
     td.src { color: var(--muted); font-size: .82rem; }
-    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border-left: 5px solid var(--orange); border-radius: 3px; background: #fff; color: var(--ink); font-size: .95rem; }
+    .notice { margin-top: 1.2rem; padding: .85rem 1rem; border-left: 5px solid var(--orange); border-radius: 8px; background: #fff; color: var(--ink); font-size: .95rem; }
     footer { color: var(--muted); font-size: .85rem; text-align: center; padding: 0 1rem 1.5rem; }
     @media (max-width: 600px) {
       .fld { grid-template-columns: minmax(0, 1fr) 8em; }
@@ -131,7 +140,7 @@
   <style>
     .selrow { display: block; margin: .2rem 0 .6rem; }
     .selrow > span { display: block; font-weight: 800; color: var(--blue-dark); margin-bottom: .3rem; }
-    .modepick { background: #e9f4fc; border: 1px solid #c4def2; border-radius: 3px; padding: .7rem .8rem .2rem; margin-bottom: .6rem; }
+    .modepick { background: #e9f4fc; border: 1px solid #c4def2; border-radius: 8px; padding: .7rem .8rem .2rem; margin-bottom: .6rem; }
   </style>
 
   <main class="wrap">
@@ -511,15 +520,26 @@ function calcV(I){
   }
   if(bad(L)||L<=0){err('Curve length must be greater than 0 ft.');return R}
   R.L=L;R.K=L/A;
-  const s0=parseSta(I.sta),an=I.anchor.toUpperCase();
+  const isPt=I.anchor==='pt',kst=isPt?(I.kst||'pvi'):I.anchor,s0=parseSta(I.sta),an=kst.toUpperCase();
   R.tiles=[[(crest?'Crest':'Sag'),'Curve type, A = '+f(A)+'%']];
   if(R.ssd!==undefined)R.tiles.push([f(R.ssd,1)+' ft','Stopping sight distance S'],[f(R.Lmin,1)+' ft','Minimum length L_m ('+R.form+')']);
   R.tiles.push([f(L,1)+' ft','Curve length L',R.lok===undefined?'':R.lok?'pass':'fail'],[f(R.K,1),'K = L / A']);
   if(blank(I.sta))return R;
   if(isNaN(s0)){err(`${an} station must look like 110+00 or 11000 (the part after + must be under 100).`);return R}
-  if(bad(I.elev)){err(`Enter the ${an} elevation.`);return R}
+  if(!isPt&&bad(I.elev)){err(`Enter the ${an} elevation.`);return R}
   const b=g1/100,a=(g2-g1)/100/(2*L);let pvc,ec,pvi,ei;
-  if(I.anchor==='pvi'){pvi=s0;ei=I.elev;pvc=pvi-L/2;ec=ei-b*L/2;
+  if(isPt){
+    const sp=parseSta(I.ps);
+    if(isNaN(sp)){err('The station of the known point must look like 122+50 or 12250.');return R}
+    if(bad(I.pe)){err('Enter the elevation of the known point.');return R}
+    pvc=s0-(kst==='pvi'?L/2:kst==='pvt'?L:0);
+    if(kst!=='pvc')S.push({name:'PVC station',eq:kst==='pvi'?'PVC = PVI − L/2':'PVC = PVT − L',sub:`PVC = ${sta(s0)} − ${f(kst==='pvi'?L/2:L)} = ${sta(pvc)}`,src:SRC.par});
+    const xp=sp-pvc;
+    if(xp<-1e-6||xp>L+1e-6){err(`The known point (${sta(sp)}) is outside the curve (PVC ${sta(pvc)} to PVT ${sta(pvc+L)}), so the curve equation cannot place it. Check the stations, or use the tangent grade if the point is on a tangent.`);return R}
+    ec=I.pe-b*xp-a*xp*xp;pvi=pvc+L/2;ei=ec+b*L/2;
+    S.push({name:'PVC elevation from the known point',eq:'y = ax² + bx + c → c = y − bx − ax²,  a = (G₂ − G₁)/(2L), b = G₁',sub:`x = ${sta(sp)} − ${sta(pvc)} = ${f(xp)} ft ;  c = ${f(I.pe)} − ${pn(b)} × ${f(xp)} − (${sig(a)}) × ${f(xp)}² = ${f(ec)} ft`,src:SRC.par});
+    S.push({name:'PVI station and elevation',eq:'PVI = PVC + L/2 ;  elev = PVC elev + G₁(L/2)',sub:`PVI = ${sta(pvc)} + ${f(L/2)} = ${sta(pvi)} ;  elev = ${f(ec)} + ${pn(b)} × ${f(L/2)} = ${f(ei)} ft`,src:SRC.par})}
+  else if(I.anchor==='pvi'){pvi=s0;ei=I.elev;pvc=pvi-L/2;ec=ei-b*L/2;
     S.push({name:'PVC station and elevation',eq:'PVC = PVI − L/2 ;  elev = PVI elev − G₁(L/2)',sub:`PVC = ${sta(pvi)} − ${f(L/2)} = ${sta(pvc)} ;  elev = ${f(ei)} − ${pn(b)} × ${f(L/2)} = ${f(ec)} ft`,src:SRC.par})}
   else if(I.anchor==='pvt'){const pt=s0,et0=I.elev;pvi=pt-L/2;ei=et0-g2/100*L/2;pvc=pvi-L/2;ec=ei-b*L/2;
     S.push({name:'PVI station and elevation',eq:'PVI = PVT − L/2 ;  elev = PVT elev − G₂(L/2)',sub:`PVI = ${sta(pt)} − ${f(L/2)} = ${sta(pvi)} ;  elev = ${f(et0)} − ${pn(g2/100)} × ${f(L/2)} = ${f(ei)} ft`,src:SRC.par});
@@ -735,9 +755,13 @@ const VSPEC=[
    {sel:'v-lmode',opts:[['min','Use the minimum length for SSD'],['given','I will enter the curve length'],['k','Length from a K-value']]},
    {id:'v-L',l:'Curve length, L',h:'ft (horizontal)',v:800,when:'v-lmode:given'},
    {id:'v-K',l:'K-value',h:'ft per % of A',v:151,when:'v-lmode:k'},
-   {sel:'v-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation'],['pvt','I know the PVT station and elevation']]},
+   {sel:'v-anchor',opts:[['pvi','I know the PVI station and elevation'],['pvc','I know the PVC station and elevation'],['pvt','I know the PVT station and elevation'],['pt','I know one station (PVC, PVI or PVT) and the elevation of a point on the curve']]},
+   {note:'Pick this when the problem gives, for example, the PVT station and says a point on the curve is at some elevation.',when:'v-anchor:pt'},
+   {sel:'v-kst',opts:[['pvi','Known station: PVI'],['pvc','Known station: PVC'],['pvt','Known station: PVT']],when:'v-anchor:pt'},
    {id:'v-sta',l:'Station of that point',h:'e.g. 110+00 or 11000',v:'110+00',t:'text'},
-   {id:'v-elev',l:'Elevation of that point',h:'ft',v:550},
+   {id:'v-elev',l:'Elevation of that point',h:'ft',v:550,when:'v-anchor:pvi,pvc,pvt'},
+   {id:'v-ps',l:'Station of the point on the curve',h:'e.g. 122+50',v:'109+00',t:'text',when:'v-anchor:pt'},
+   {id:'v-pe',l:'Elevation of that point',h:'ft',v:545,when:'v-anchor:pt'},
    {id:'v-q',l:'Find elevation at station',h:'optional',v:'111+00',t:'text'},
    {id:'v-qe',l:'Find station at elevation',h:'ft, optional',v:'',t:'text'}]},
  {g:'Grades',when:'v-mode:point',items:grades('p',3,-2)},
@@ -779,7 +803,7 @@ const IN={
     speed:()=>({find:val('sp-find'),v:num('sp-v'),r:num('sp-r'),e:num('sp-e'),fs:num('sp-f')}),
     sight:()=>({find:val('si-find'),r:num('si-r'),off:num('si-off'),m:num('si-m'),mref:val('si-mref'),lw:num('si-lw'),smode:val('si-smode'),ssd:num('si-ssd'),...sd('si')}),
     ssd:()=>({find:val('hs-find'),ssd:num('hs-ssd'),...sd('hs')})},
- v:{design:()=>({g1:num('v-g1'),g2:num('v-g2'),smode:val('v-smode'),ssd:num('v-ssd'),...sd('v'),h1:num('v-h1'),h2:num('v-h2'),hh:num('v-hh'),beta:num('v-beta'),lmode:val('v-lmode'),L:num('v-L'),K:num('v-K'),anchor:val('v-anchor'),sta:val('v-sta'),elev:num('v-elev'),q:val('v-q'),qe:val('v-qe')}),
+ v:{design:()=>({g1:num('v-g1'),g2:num('v-g2'),smode:val('v-smode'),ssd:num('v-ssd'),...sd('v'),h1:num('v-h1'),h2:num('v-h2'),hh:num('v-hh'),beta:num('v-beta'),lmode:val('v-lmode'),L:num('v-L'),K:num('v-K'),anchor:val('v-anchor'),kst:val('v-kst'),ps:val('v-ps'),pe:num('v-pe'),sta:val('v-sta'),elev:num('v-elev'),q:val('v-q'),qe:val('v-qe')}),
     point:()=>({g1:num('p-g1'),g2:num('p-g2'),sta:val('p-sta'),elev:num('p-elev'),ps:val('p-ps'),pe:num('p-pe')}),
     hl:()=>({g1:num('l-g1'),g2:num('l-g2'),anchor:val('l-anchor'),sta:val('l-sta'),elev:num('l-elev'),hs:val('l-hs')}),
     speed:()=>({g1:num('vs-g1'),g2:num('vs-g2'),L:num('vs-L'),h1:num('vs-h1'),h2:num('vs-h2'),hh:num('vs-hh'),beta:num('vs-beta'),...sd('vs')}),
